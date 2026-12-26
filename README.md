@@ -3,10 +3,10 @@
 
 [![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![Multi-Agent Framework](https://img.shields.io/badge/Orchestration-LangGraph-purple.svg)](https://github.com/langchain-ai/langgraph)
-[![Tests Passing](https://img.shields.io/badge/Master%20Verification-81%2F81%20PASS%20(100%25)-success.svg)](./run_master_verification_1_to_14.py)
+[![Master Verification](https://img.shields.io/badge/Master%20Verification-81%2F81%20PASS%20(100%25)-success.svg)](./run_master_verification_1_to_14.py)
 [![Governance](https://img.shields.io/badge/AI%20Governance-Human--in--the--Loop-orange.svg)](#-guiding-institutional-principle)
 [![Deployment](https://img.shields.io/badge/Deployment-Live%20on%20Render-emerald.svg)](https://interntrack-internship-tracking-portal.onrender.com)
-[![License](https://img.shields.io/badge/License-MIT-gray.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-gray.svg)](./LICENSE)
 
 > **Live Cloud Instance:** [https://interntrack-internship-tracking-portal.onrender.com](https://interntrack-internship-tracking-portal.onrender.com)  
 > **Course / Reference:** 26ECAC401 Agentic AI — 15 Worklets / 14-Lab Build Book (Chapter 10 Capstone)  
@@ -14,66 +14,82 @@
 
 ---
 
+## 📑 Table of Contents
+
+- [Executive Summary](#-executive-summary)
+- [Guiding Institutional Principle](#️-guiding-institutional-principle)
+- [System Architecture & Workflow](#️-system-architecture--workflow)
+- [Key Platform Capabilities](#-key-platform-capabilities)
+- [Multi-Role User Experience (RBAC)](#-multi-role-user-experience-rbac)
+- [Master 14-Lab Implementation Matrix](#-master-14-lab-implementation-matrix)
+- [Database & Pre-Seeded Cohort State](#️-database--pre-seeded-cohort-state)
+- [Quick Start & Setup](#-quick-start--setup)
+- [Running Automated Tests & Verification Scripts](#-running-automated-tests--verification-scripts)
+- [Core REST API Endpoints](#-core-rest-api-endpoints)
+- [Repository Directory Structure](#-repository-directory-structure)
+- [Regulatory Compliance & Attribution](#-regulatory-compliance--academic-attribution)
+
+---
+
 ## 📌 Executive Summary
 
-**InternTrack (AURA)** is an enterprise-grade, full-stack regulatory platform designed to govern the entire university internship lifecycle under **AICTE** and **NEP 2020** mandates (awarding 12 academic credits). 
+**InternTrack (AURA)** is a full-stack university internship lifecycle and regulatory governance platform built for **8th-semester full-time internships (12 academic credits)** under **AICTE** and **NEP 2020** mandates.
 
-It bridges the divide between institutional regulatory compliance and cutting-edge **Agentic AI** by embedding a team of autonomous LangGraph micro-agents directly into academic administration workflows. Rather than treating AI as an unstructured chat interface, AURA implements **deterministic state graphs**, **fan-out / fan-in worker swarms**, **two-tier memory**, **domain specialist agents**, and **fault-tolerant resilience engines**—all while enforcing strict human-in-the-loop governance.
+Rather than treating AI as an unstructured chatbot, AURA embeds **14 progressive LangGraph and Python agentic modules** directly into university workflows—covering student profiling, live Resume & CV building, NLP skill matching, parallel 4-preference eligibility screening, faculty approval gates, in-semester progress tracking, 100-point rubric evaluations, and tamper-evident audit logging.
 
 ---
 
 ## 🛡️ Guiding Institutional Principle
 
-```
+```text
 ┌────────────────────────────────────────────────────────────────────────┐
 │  "Agents draft, screen, analyze, and flag; a named human approves."    │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-Under university academic statutes, autonomous agents are prohibited from making unverified consequential changes. While AURA's agent swarm autonomously screens student CGPA/backlogs, parses CV skills against company job specs, evaluates weekly journals, and synthesizes 100-point rubric marks:
-* **Company Placement Commitments** (allocating real corporate vacancies) require **Coordinator Human Approval**.
-* **12 Academic Credits Awarding & Sanctions** are strictly executed by named faculty (**Coordinator** or **Head of Department**).
-* Every action is logged in an **immutable, append-only cryptographic audit trail** with one-click snapshot rollback capability.
+Under university academic statutes, autonomous agents cannot execute unverified consequential academic decisions:
+* **Company Placement Commitments** (allocating live corporate vacancies) pause at an explicit checkpoint (`PAUSED_FOR_COORDINATOR_APPROVAL`) until a **Coordinator** approves.
+* **12-Credit Sanctions & Final Grades (`S` / `A` / `B` / `C` / `D` / `F`)** require named **Coordinator** / **Head of Department (HOD)** sign-off.
+* Every workflow mutation is logged to SQLite (`audit_logs`) with role-based PII/feedback masking and snapshot-based rollback (`aura/lab12_governance.py`).
 
 ---
 
 ## 🏗️ System Architecture & Workflow
 
-The platform operates as a unified state machine orchestrating students, coordinators, HODs, corporate recruiters, and autonomous agents:
-
 ```mermaid
 flowchart TD
-    subgraph S1["1. Student Portal"]
-        ST["Student Profile & Resume"] --> PREF["4-Tier Preferences OR Direct Placement"]
-        RES["CV / Resume"] --> SKILL["Skills Auto-Matcher (100+ Tech Skills)"]
+    subgraph S1["1. Student Portal & Resume Intelligence"]
+        ST["Student Profile & SQLite Lookup"] --> RB["University Resume & CV Builder (3-Step Wizard)"]
+        RB -- "1-Click Transfer" --> SKILL["Resume / Skills Auto-Matcher (100+ Skills)"]
+        ST --> PREF["4-Tier Company Preferences OR Placed Bypass"]
     end
 
-    subgraph S2["2. AURA Autonomous Agent Swarm"]
-        PREF --> AG1["LangGraph Multi-Agent Engine"]
-        AG1 --> W1["Worker 1: Pref 1 Screening"]
-        AG1 --> W2["Worker 2: Pref 2 Screening"]
-        AG1 --> W3["Worker 3: Pref 3 Screening"]
-        AG1 --> W4["Worker 4: Pref 4 Screening"]
+    subgraph S2["2. AURA LangGraph Parallel Swarm"]
+        PREF --> AG1["LangGraph Multi-Agent Engine (Lab 8)"]
+        AG1 --> W1["Worker 1: Pref 1"]
+        AG1 --> W2["Worker 2: Pref 2"]
+        AG1 --> W3["Worker 3: Pref 3"]
+        AG1 --> W4["Worker 4: Pref 4"]
         W1 & W2 & W3 & W4 --> RED["Fan-In Reducer & Eligibility Aggregation"]
     end
 
     subgraph S3["3. Human-in-the-Loop Governance Gate"]
         RED --> GATE{"Coordinator Gate: Approval Required?"}
-        GATE -- "Paused State" --> COORD["Coordinator Review Queue"]
-        COORD -- "Authenticated Approval" --> COMMIT["Commit Placement & Decrement Vacancy"]
-        COORD -- "Rejection + Reason" --> TERM["Clean Termination & Feedback Masking"]
+        GATE -- "Paused Checkpoint" --> COORD["Coordinator Review Queue"]
+        COORD -- "Approved" --> COMMIT["Commit Placement & Decrement Vacancy"]
+        COORD -- "Rejected + Mandatory Reason" --> TERM["Clean Termination & Audit Event"]
     end
 
     subgraph S4["4. Tracking, Evaluation & Credits"]
-        COMMIT --> JRN["3-4 Month Tracking: Weekly Progress Journals"]
-        JRN --> SPEC["5 Discipline Specialists (AI, Web, Cloud, Data, Embedded)"]
+        COMMIT --> JRN["3-4 Month Tracking: Progress Reports"]
+        JRN --> SPEC["5 Discipline Specialists (Lab 13)"]
         SPEC --> RUBRIC["100-Point Rubric (Mentor: 40 | Presentation: 30 | Report: 30)"]
         RUBRIC --> HOD["HOD Sanction Desk & Cohort Analytics"]
-        HOD --> CREDIT["Award 12 Academic Credits & Letter Grade (S/A/B/C/F)"]
+        HOD --> CREDIT["Award 12 Academic Credits & Letter Grade"]
     end
 
     subgraph S5["5. Audit & Compliance Ledger"]
-        COMMIT & RUBRIC & CREDIT --> AUDIT[("Immutable Audit Trail & SQLite Store")]
+        COMMIT & RUBRIC & CREDIT --> AUDIT[("SQLite Store & Audit Trail")]
     end
 ```
 
@@ -81,162 +97,175 @@ flowchart TD
 
 ## 🌟 Key Platform Capabilities
 
-### 1. 🤖 LangGraph Multi-Agent Swarm (`aura/lab8_langgraph.py`)
-* **Parallel Concurrency:** Dispatches 4 isolated worker agents simultaneously to evaluate student preferences against company eligibility rules (CGPA, active backlogs, branches).
-* **Fan-In State Reducer:** Synthesizes isolated evaluations into a unified deterministic recommendation payload.
-* **Interruptible StateGraph:** Halts workflow execution at the `PAUSED_FOR_COORDINATOR_APPROVAL` checkpoint, holding state until human approval resumes the checkpoint.
+### 1. 📝 University Resume & CV Builder (`static/js/resume_builder.js`)
+* **Live SQLite Type-to-Search:** Queries `/api/students/all?search=...` by Name or USN to pre-fill verified CGPA, branch, semester, credits, backlogs, and contact details.
+* **3-Step Guided Wizard:** Walks students through *1. Academic Identity*, *2. Skills & Projects* (100+ interactive skill chips), and *3. Review & Match*.
+* **Live ATS Preview & Export:** Renders a clean, print-ready ATS white-paper sheet with Print/PDF export, plain-text copy, and **1-click transfer** directly into the Skills Auto-Matcher.
 
-### 2. 🎯 5 Engineering Discipline Specialists (`aura/lab13_discipline_specialists.py`)
-Specialized evaluation modules tailor rubric assessments to specific engineering domains:
-* **AI & Machine Learning:** Evaluates model latency, accuracy, dataset pipelines, and ethical compliance.
-* **Data Science & Analytics:** Assesses ETL pipelines, statistical rigor, dashboard utility, and SQL optimization.
-* **Web & Full-Stack Engineering:** Reviews API architecture, modularity, security, and responsive UI.
-* **Cloud & DevOps:** Evaluates CI/CD deployment automation, Docker/Kubernetes containerization, and IaC.
-* **Embedded Systems & VLSI:** Assesses RTL design, firmware verification, bus protocols, and hardware safety.
+### 2. 📄 Resume / CV Skills Auto-Matcher (`workflows/resume_matcher.py`)
+* **Taxonomy Extraction:** Detects 100+ technical skills (Python, PyTorch, React, Docker, Kubernetes, SQL, AWS, etc.) and extracts CGPA/branch metadata from pasted or transferred resumes.
+* **Skill-Gap Breakdown & Ranking:** Ranks active catalog internships by match percentage while listing exact matched and missing prerequisite skills.
 
-### 3. 📄 Resume / CV Skills Auto-Matcher (`workflows/resume_matcher.py`)
-* **NLP Extraction Engine:** Parses raw resumes/CVs to detect over 100+ industry technical competencies (PyTorch, React, Docker, Kubernetes, SQL, AWS, ROS, etc.).
-* **Skill Gap Analysis:** Computes real-time match percentages against corporate openings, explicitly listing matched skills alongside missing prerequisite competencies.
-* **Ranked Company Recommendations:** Dynamically ranks available opportunities tailored to the candidate's technical profile.
+### 3. 🤖 LangGraph Multi-Agent Swarm (`aura/lab8_langgraph.py`)
+* **4-Worker Fan-Out / Fan-In:** Evaluates up to 4 company preferences concurrently against live database CGPA, backlog, branch, and vacancy rules.
+* **Interruptible Human Gate:** Persists run state at `PAUSED_FOR_COORDINATOR_APPROVAL` and resumes the exact checkpoint only upon Coordinator approval or mandatory-reason rejection.
 
-### 4. 🌐 Indeed Live Job Sync Engine
-* **Real-Time Job Ingestion:** Synchronizes fresh, verified corporate internship openings directly from Indeed India.
-* **Direct Application Routing:** Generates deep-link URLs to external job portals while auto-ingesting verified listings into the university opportunity catalogue.
+### 4. 🎯 5 Engineering Discipline Specialists (`aura/lab13_specialists.py`)
+Pluggable domain evaluators produce checkable specifications and invariant checks across 5 engineering packs:
+* **Python AI/ML & Deep Learning Systems** (`PYTHON_AI_ML`)
+* **C Systems Programming & POSIX System Calls** (`C_SYSTEMS_OS`)
+* **Relational DBMS & SQL Optimization** (`SQL_DBMS_DATA`)
+* **Java Enterprise & Object-Oriented Architecture** (`JAVA_ENTERPRISE_OOP`)
+* **Data Structures & Algorithmic Complexity** (`DS_ALGORITHMS`)
 
-### 5. 🧠 Two-Tier Memory Architecture (`aura/lab4_memory.py`)
-* **Short-Term Working Memory (`SessionState`):** Maintains active agent reasoning, scratchpad variables, tool outputs, and turn-based context within execution steps.
-* **Long-Term Episodic Memory (`SQLite Store`):** Persists multi-turn conversational history, past decisions, student interactions, and contextual retrieval tags.
+### 5. 🌐 External Opportunity Sync & Grounding (`aura/external_research.py`, `aura/lab9_grounding.py`)
+* **Live Job Feeds:** Syncs postings from Remotive, Arbeitnow, and Indeed (`POST /api/opportunities/sync-indeed`) into the catalog.
+* **Grounded Evidence Tables:** Generates cited `EvidenceRecord` and `EvidenceTable` checks against faculty rubrics (`SEC-1.1` – `SEC-2.1`) and rejects ungrounded claims.
 
-### 6. 🛡️ Enterprise Resilience & Safety Engine (`aura/lab10_resilience.py`, `aura/lab12_governance.py`)
-* **Jittered Exponential Backoff:** Automatic retries for intermittent corporate network and API requests.
-* **3-State Circuit Breaker:** Protects external systems by cycling through `CLOSED`, `OPEN`, and `HALF_OPEN` states.
-* **Dead Letter Queue (DLQ):** Captures failed evaluations for human inspection without crashing worker swarms.
-* **PII & Feedback Masking:** Masks sensitive faculty deliberations and student phone/email from unauthorized views.
-* **1-Click Rollback:** Instant state rollback mechanism to recover from faulty submissions or accidental actions.
+### 6. 🧠 Two-Tier Memory & Controlled Runtime (`aura/lab4_memory.py`, `aura/lab5_connector.py`, `aura/lab6_runtime.py`)
+* **Working + Episodic Memory:** Tracks active multi-turn sessions in `SessionState` while persisting retrieval records in SQLite (`memory_records`).
+* **Scoped Connector & Gate:** Enforces Bearer token authorization (`aura/lab5_connector.py`) and step-budgeted human-gated execution (`aura/lab6_runtime.py`).
+
+### 7. 🛡️ Ops Resilience, SDLC Factory & Safety Governance (`aura/lab10_resilience.py` – `aura/lab12_governance.py`)
+* **Self-Healing Diagnosis Loop (Lab 10):** Detects validation/rubric failures and repairs only the offending component within retry budget before escalating to a human coordinator.
+* **Automated SDLC Green Gate (Lab 11):** Locks specifications and blocks release promotion unless all acceptance criteria pass.
+* **PII Masking & Versioned Rollback (Lab 12):** Scrubs confidential faculty/NDA fields for Student views and supports atomic version rollback.
 
 ---
 
 ## 👥 Multi-Role User Experience (RBAC)
 
-InternTrack provides dedicated, role-tailored dashboards with dynamic RBAC switching:
-
-| Persona | Primary Interface | Core Responsibilities & Permissions |
+| Persona | Role Key | Primary Responsibilities & Permissions |
 | :--- | :--- | :--- |
-| **Student** (`STUDENT`) | *Internship Form & Student Portal* | • Submit 4-tier preferences or Placed-Company bypass<br>• Upload CV/Resume for instant skill match score<br>• Submit weekly/monthly progress journals & deliverables<br>• View earned grades and 12 credits (with internal remarks masked) |
-| **Coordinator** (`COORDINATOR`) | *Coordinator Review Queue* | • Screen applicant batches against criteria (CGPA $\ge 7.0$, 0 backlogs)<br>• Review LangGraph agent recommendations<br>• Execute consequential approval to commit placements and decrement vacancies<br>• Enter 100-point rubric scores (Mentor 40 + Viva 30 + Report 30)<br>• **Authority to award 12 Academic Credits** |
-| **Head of Department** (`HOD`) | *HOD Sanction Desk* | • Department-wide oversight & cohort sanctioning<br>• Inspect cohort grade distributions (S, A, B, C, F)<br>• Review real-time immutable audit trails<br>• **Apex authority to sanction placements & award 12 Academic Credits** |
+| **Student** | `STUDENT` | Build/match resumes, submit 4-tier company preferences or Placed-Company confirmations, log progress reports, view grades & 12 credits (sensitive remarks masked). |
+| **Coordinator** | `COORDINATOR` | Screen eligibility & LangGraph recommendations, approve/reject placements (mandatory reason on reject), review progress, record 100-point rubric evaluations (Mentor 40 + Presentation 30 + Report 30). |
+| **Head of Department** | `HOD` | Department oversight, cohort evaluation approval/sanctioning, inspect grade distributions (`S`–`F`), review `audit_logs`. |
 
 ---
 
 ## 📊 Master 14-Lab Implementation Matrix
 
-The platform is architected around 14 discrete, production-tested laboratory modules covering the complete Agentic AI spectrum. All **81 unit tests pass with 100% success**:
+All **81 tests** in `run_master_verification_1_to_14.py` pass across all 14 labs (plus **11 additional unit/API tests** in `tests/test_resume_matcher.py` and `tests/test_lab3_acceptance_all.py`):
 
-| Lab # | Phase | Title & Technical Capability | Core Module | Verification Status |
-| :---: | :---: | :--- | :--- | :---: |
-| **Lab 1** | **Phase A** | **Agent vs Chatbot:** Clarify-Plan-Revise Goal Loop & Step Budgeting | `aura/lab1_planner.py` | 13 Tests Passed (Suite) |
-| **Lab 2** | **Phase A** | **Tool-Using Agent:** ReAct Schema-Validated Database Lookups | `aura/lab2_tools.py` | Integrated |
-| **Lab 3** | **Phase A** | **Skill Creation:** 4 Schema-Typed Capability Worklets | `aura/lab3_skills.py` | Integrated |
-| **Lab 4** | **Phase A** | **Memory & Retrieval:** Two-Tier Working & Episodic SQLite Store | `aura/lab4_memory.py` | Integrated |
-| **Lab 5** | **Phase A** | **MCP-Style Connector:** Scoped Bearer Token Authorization & Registry | `aura/lab5_connector.py` | Integrated |
-| **Lab 6** | **Phase A** | **Controlled Runtime:** Step Budgets & Coordinator Human-in-the-Loop Gate | `aura/lab6_runtime.py` | Integrated |
-| **Lab 7** | **Phase B** | **LangGraph Workflow:** StateGraph Cyclic Engine & State Checkpoints | `aura/lab7_langgraph.py` | Integrated |
-| **Lab 8** | **Phase B** | **Parallel Swarm:** 4-Preference Fan-Out / Fan-In Reducer with Concurrency | `aura/lab8_langgraph.py` | 13 Tests Passed |
-| **Lab 9** | **Phase C** | **Deep Research & Grounding:** Citation Evidence Tables & Grounded Defense | `aura/lab9_grounding.py` | 9 Tests Passed |
-| **Lab 10** | **Phase C** | **Ops Resilience:** Jitter Backoff Retry, 3-State Circuit Breaker & DLQ | `aura/lab10_resilience.py` | 9 Tests Passed |
-| **Lab 11** | **Phase C** | **SDLC Factory:** Policy Ingestion, Acceptance Criteria & Green Gate | `aura/lab11_sdlc_factory.py` | 9 Tests Passed |
-| **Lab 12** | **Phase D** | **Safety & Governance:** Gated Actions, PII Masking & 1-Click Rollback | `aura/lab12_governance.py` | 9 Tests Passed |
-| **Lab 13** | **Phase D** | **Discipline Specialists:** 5 Engineering Domain Specialist Evaluators | `aura/lab13_discipline_specialists.py` | 9 Tests Passed |
-| **Lab 14** | **Phase D** | **Capstone Studio:** Full Team-Owned Integrated University System | `aura/lab14_capstone.py` | 10 Tests Passed |
-| **TOTAL** | | **Comprehensive Enterprise Verification Suite** | **14 Modules** | **81 / 81 PASS (100%)** |
+| Lab # | Phase | Capability | Core Module | Verification Suite |
+| :---: | :---: | :--- | :--- | :--- |
+| **Lab 1** | Phase A | **Agent vs Chatbot:** Clarify–Plan–Revise Goal Loop | `aura/lab1_planner.py` | `tests/test_acceptance.py` |
+| **Lab 2** | Phase A | **Tool-Using Agent:** Schema-Validated DB Lookups & Trace | `aura/lab2_tools.py` | `tests/test_acceptance.py` |
+| **Lab 3** | Phase A | **Reusable Skills:** 4 Schema-Typed Capability Skills | `aura/lab3_skills.py` | `tests/test_lab3_acceptance_all.py` |
+| **Lab 4** | Phase A | **Memory & Retrieval:** Session + SQLite Episodic Store | `aura/lab4_memory.py` | `tests/test_acceptance.py` |
+| **Lab 5** | Phase A | **Governed Connector:** Scoped Bearer Auth & RBAC | `aura/lab5_connector.py` | `scripts/verify_lab5_governance.py` |
+| **Lab 6** | Phase A | **Controlled Runtime:** Step Budgets & Coordinator Gate | `aura/lab6_runtime.py` | `scripts/verify_lab6_real_gate.py` |
+| **Lab 7** | Phase B | **LangGraph Workflow:** Cyclic StateGraph & Retry Edges | `aura/lab7_langgraph.py` | `scripts/verify_lab7_complete_suite.py` |
+| **Lab 8** | Phase B | **Parallel Swarm:** 4-Worker Fan-Out / Fan-In + Human Gate | `aura/lab8_langgraph.py` | `tests/test_lab8_complete_suite.py` (13 PASS) |
+| **Lab 9** | Phase C | **Deep Research & Grounding:** Cited Evidence Tables | `aura/lab9_grounding.py` | `tests/test_lab9_grounding.py` (9 PASS) |
+| **Lab 10** | Phase C | **Ops Resilience:** Validate, Diagnose & Targeted Repair | `aura/lab10_resilience.py` | `tests/test_lab10_resilience.py` (9 PASS) |
+| **Lab 11** | Phase C | **SDLC Factory:** Locked Spec & Acceptance Green Gate | `aura/lab11_sdlc_factory.py` | `tests/test_lab11_sdlc_factory.py` (9 PASS) |
+| **Lab 12** | Phase D | **Safety & Governance:** PII Masking & Version Rollback | `aura/lab12_governance.py` | `tests/test_lab12_governance.py` (9 PASS) |
+| **Lab 13** | Phase D | **Discipline Specialists:** 5 Checkable Domain Evaluators | `aura/lab13_specialists.py` | `tests/test_lab13_discipline_specialists.py` (9 PASS) |
+| **Lab 14** | Phase D | **Capstone Studio:** `deploy(...)` Integrated System | `aura/lab14_capstone.py` | `tests/test_lab14_capstone.py` (10 PASS) |
+| **TOTAL** | | **Master 14-Lab Verification Runner** | **All 14 Modules** | **81 / 81 PASS (100%)** |
 
 ---
 
 ## 🗄️ Database & Pre-Seeded Cohort State
 
-The system operates on a zero-configuration, robust SQLite database (`database/interntrack.db`) pre-populated with realistic university data:
+On startup, `server.py` automatically runs `init_db()` and `seed()` (`database/seed_data.py` + `database/seed_opportunities.py`) against SQLite (`database/interntrack.db`):
 
-* **65 Enrolled Students:** Complete academic records across Computer Science, Information Science, Electronics, and AI branches.
-* **50 Corporate Opportunities:** Top-tier companies (Google, Microsoft, Infosys, Cisco, Bosch, NVIDIA, etc.) with **207 Available Vacancies**.
-* **19 Direct Placed Confirmations:** Fast-track verification for students with existing corporate placement offers.
-* **44 Active Internships Tracked:** Longitudinal tracking with weekly verified journals, mentor logs, and progress metrics.
-* **44 Milestone Evaluations:** Authentic rubrics awarded with letter grades (S, A, B) and verified 12-credit sanctions.
-* **Append-Only Audit Trail:** Chronological regulatory log recording every approval, score submission, and role transition.
+* **65 Student Profiles** (`student_profiles`) across CSE, ISE, ECE, and AIML cohorts.
+* **55 Corporate Opportunities** (`opportunities`) combining 5 benchmark test fixtures, 20 top MNCs, and 30 real-world / Indeed postings (**230 published vacancies**).
+* **68 Student Submissions** (`student_submissions`), including both 4-tier preference workflows and `PLACED_COMPANY` confirmations.
+* **44 Active Internships & Progress Reports** (`internships`, `progress_reports`) and **44 Milestone Evaluations** (`evaluations`).
+* **Immutable Regulatory Audit Logs** (`audit_logs`) tracking approvals, rejections, evaluations, and agent transitions.
 
 ---
 
-## 🚀 Quick Start & Local Setup
+## 🚀 Quick Start & Setup
 
-### 1. Prerequisites
-* Python 3.10, 3.11, or 3.12
-* Git
-
-### 2. Clone Repository & Setup Virtual Environment
+### Option 1: Local Setup
 ```bash
-# Clone the repository
+# 1. Clone the repository
 git clone https://github.com/Aishwarya095/InternTrack-Internship-Tracking-Portal.git
 cd InternTrack-Internship-Tracking-Portal
 
-# Create and activate virtual environment
-python -m venv venv
-
-# Windows (PowerShell):
-.\venv\Scripts\Activate.ps1
+# 2. Create and activate a virtual environment
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
 # Linux / macOS:
-source venv/bin/activate
-```
+source .venv/bin/activate
 
-### 3. Install Dependencies
-```bash
+# 3. Install dependencies
 pip install -r requirements.txt
-```
 
-### 4. Start the Application Server
-```bash
+# 4. (Optional) Configure environment variables
+cp .env.example .env
+
+# 5. Start the web server & initialize/seed SQLite automatically
 python server.py
 ```
-* **Local Web Interface:** Open [http://localhost:8000/](http://localhost:8000/)
-* **Health Check API:** [http://localhost:8000/api/health](http://localhost:8000/api/health)
+* **Web Portal:** [http://localhost:8000/](http://localhost:8000/)
+* **Health Endpoint:** [http://localhost:8000/api/health](http://localhost:8000/api/health)
+
+### Option 2: GitHub Codespaces
+1. Open the repository on GitHub and click **Code ➔ Codespaces ➔ Create codespace on main**.
+2. `.devcontainer/devcontainer.json` sets up Python 3.11, installs `requirements.txt`, and forwards port `8000`.
+3. Run `python server.py` in the Codespaces terminal and click **Open in Browser**.
 
 ---
 
-## 🧪 Running Automated Test Suites
+## 🧪 Running Automated Tests & Verification Scripts
 
-The platform includes comprehensive test suites spanning all 14 laboratory worklets:
-
+### 1. Offline Unit Tests (No Server Required)
 ```bash
-# Run the Master 14-Lab Verification Suite (81 Tests)
+python -m unittest tests/test_acceptance.py
+python -m unittest tests/test_resume_matcher.py
+```
+
+### 2. Full 14-Lab Master Verification Suite (81 Tests)
+Start the server in Terminal 1 (`python server.py`), then run in Terminal 2:
+```bash
+# Master runner (Labs 1-14: 81 tests)
 python run_master_verification_1_to_14.py
 
-# Run Individual Specialized Suites:
-python -m unittest tests/test_acceptance.py              # Labs 1-7 Acceptance
-python -m unittest test_lab8_complete_suite.py           # Lab 8 Parallel Swarm
-python -m unittest test_lab9_grounding.py                # Lab 9 Deep Grounding
-python -m unittest test_lab10_resilience.py              # Lab 10 Resilience & Circuit Breaker
-python -m unittest test_lab11_sdlc_factory.py            # Lab 11 SDLC Green Gate
-python -m unittest test_lab12_governance.py              # Lab 12 Governance & Masking
-python -m unittest test_lab13_discipline_specialists.py  # Lab 13 Domain Specialists
-python -m unittest test_lab14_capstone.py                # Lab 14 Capstone Studio
-python -m unittest test_resume_matcher.py                # Resume / Skills Matcher
+# Additional Resume Matcher & Lab 3 API acceptance suites
+python -m unittest tests/test_resume_matcher.py tests/test_lab3_acceptance_all.py
+```
+
+### 3. Walkthrough & Standalone Verification Scripts (`scripts/`)
+```bash
+# Interactive Labs 1-8 walkthrough
+python scripts/explain_labs_1_to_8.py
+
+# Standalone API verification scripts (with server.py running)
+python scripts/verify_endpoints.py
+python scripts/verify_lab5_governance.py
+python scripts/verify_lab6_real_gate.py
+python scripts/verify_lab7_complete_suite.py
+python scripts/verify_anam_tcs_labs_1_to_9.py
 ```
 
 ---
 
 ## 📡 Core REST API Endpoints
 
-| HTTP Method | Endpoint | Description | Role Required |
-| :---: | :--- | :--- | :---: |
-| `GET` | `/api/health` | System health, service status, and timestamp | Public |
-| `GET` | `/api/opportunities` | List active corporate internship listings and vacancies | Public |
-| `POST` | `/api/resume/match` | Extract skills from CV and return ranked company matches | Student |
-| `POST` | `/api/submissions` | Create new internship application (4 preferences or placed) | Student |
-| `POST` | `/api/aura/lab8/run` | Trigger LangGraph 4-worker parallel evaluation swarm | System / Student |
-| `POST` | `/api/aura/lab8/approve` | Human Gate: Coordinator approves application and commits placement | Coordinator |
-| `POST` | `/api/aura/lab8/reject` | Human Gate: Coordinator rejects application with reason | Coordinator |
-| `GET` | `/api/tracking` | Fetch 3–4 month internship status and progress journals | Authenticated |
-| `POST` | `/api/evaluations` | Submit 100-point rubric marks and award 12 credits | Coordinator / HOD |
-| `GET` | `/api/audit` | Fetch immutable chronological regulatory audit trail | Coordinator / HOD |
-| `POST` | `/api/chat` | 1-on-1 AURA AI Assistant conversation with 2-tier memory | All Personas |
+| HTTP Method | Endpoint | Description |
+| :---: | :--- | :--- |
+| `GET` | `/api/health` | Service status and server timestamp |
+| `GET` | `/api/dashboard/stats` | Aggregated cohort metrics, vacancies, and audit stats |
+| `GET` | `/api/students/all` | Search/list university student records (used by Resume Builder) |
+| `GET` | `/api/opportunities` | List corporate internship openings & available vacancies |
+| `POST` | `/api/opportunities/sync-indeed` | Ingest live external job postings into catalog |
+| `POST` | `/api/resume/match` | Extract CV skills & rank matching internship opportunities |
+| `POST` | `/api/submissions` | Submit 4-tier company preferences or `PLACED_COMPANY` entry |
+| `POST` | `/api/coordinator/review` | Coordinator application review & placement commitment |
+| `POST` | `/api/hod/review` | HOD final sanction review |
+| `POST` | `/api/aura/lab/8/run` | Trigger Lab 8 LangGraph 4-worker parallel evaluation swarm |
+| `POST` | `/api/aura/lab/8/approve` | Coordinator Human Gate approval (commits & decrements vacancy) |
+| `POST` | `/api/aura/lab/8/reject` | Coordinator Human Gate rejection (mandatory reason) |
+| `GET` / `POST` | `/api/tracking` / `/api/progress` | Retrieve 3–4 month internships and submit progress reports |
+| `GET` / `POST` | `/api/evaluations` | View or submit 100-point rubric scores & 12-credit awards |
+| `GET` | `/api/audit` | Query immutable regulatory audit log entries |
+| `POST` | `/api/aura/chat` | Conversational AURA assistant (Lab 1 Planner + Lab 2 Tools) |
 
 ---
 
@@ -244,61 +273,90 @@ python -m unittest test_resume_matcher.py                # Resume / Skills Match
 
 ```plaintext
 InternTrack-Internship-Tracking-Portal/
-├── aura/                             # Core Agentic AI & 14-Lab Worklet Modules
-│   ├── lab1_planner.py               # Clarify-Plan-Revise Goal Engine
-│   ├── lab2_tools.py                 # Tool-Using Agent with ReAct Schemas
-│   ├── lab3_skills.py                # 4 Schema-Typed Capability Skills
-│   ├── lab4_memory.py                # Two-Tier Session & SQLite Episodic Memory
-│   ├── lab5_connector.py             # Scoped MCP-Style Connector & Bearer Auth
-│   ├── lab6_runtime.py               # Controlled Runtime, Budgets & Human Gate
-│   ├── lab7_langgraph.py             # LangGraph Cyclic StateGraph & Checkpointing
-│   ├── lab8_langgraph.py             # 4-Worker Parallel Swarm & Fan-In Reducer
-│   ├── lab9_grounding.py             # Deep Research, Evidence Citation & Defense
-│   ├── lab10_resilience.py           # Exponential Jitter Retry, Circuit Breaker, DLQ
-│   ├── lab11_sdlc_factory.py         # SDLC Policy Ingestion & Green Gate Acceptance
-│   ├── lab12_governance.py           # Consequential Gating, PII Masking & Rollback
-│   ├── lab13_discipline_specialists.py# 5 Engineering Discipline Specialist Evaluators
-│   └── lab14_capstone.py             # Integrated Capstone Studio Controller
-├── core/                             # Core Application Infrastructure
-│   ├── auth.py                       # Role-Based Access Control (RBAC) Logic
-│   └── router.py                     # API Request Dispatcher
-├── database/                         # Data Layer
-│   ├── db.py                         # SQLite Database Connection & Queries
-│   ├── schema.sql                    # Relational Database Schema
-│   ├── seed_data.py                  # Seed Data Generator (65 Students, 50 Opps)
-│   └── interntrack.db                # SQLite Persistent Database
-├── static/                           # Modern Glassmorphic Frontend
-│   ├── index.html                    # Single-Page Application (SPA) UI
-│   ├── css/                          # Responsive Styling & Theme Sheets
-│   └── js/                           # Controllers (Dashboard, Forms, Matcher, Chat)
-├── workflows/                        # Business Workflows
-│   ├── resume_matcher.py             # NLP Skills Extraction & Gap Analysis Engine
-│   ├── submissions.py                # Student Application State Machine
-│   ├── tracking.py                   # Weekly Progress Journal & Milestone Engine
-│   └── evaluations.py                # 100-Point Rubric & 12-Credit Award Logic
-├── tests/                            # Automated Acceptance Test Suites
-│   └── test_acceptance.py            # End-to-End Acceptance Suite (Labs 1-7)
-├── server.py                         # High-Performance HTTP API & Static Server
-├── run_master_verification_1_to_14.py# Master Test Suite Runner (81 Tests)
-├── requirements.txt                  # Python Package Dependencies
-└── README.md                         # Executive Project Documentation
+├── .devcontainer/
+│   └── devcontainer.json                     # GitHub Codespaces Python 3.11 & port 8000 setup
+├── aura/                                     # Agentic AI Engine & 14-Lab Modules
+│   ├── coordinator.py                        # Central AURA conversational & workflow router
+│   ├── external_research.py                  # Live Remotive / Arbeitnow / Indeed job researcher
+│   ├── lab1_planner.py                       # Lab 1: Clarify–Plan–Revise goal agent
+│   ├── lab2_tools.py                         # Lab 2: Tool-using DB lookup agent with trace
+│   ├── lab3_skills.py                        # Lab 3: 4 schema-typed reusable skills
+│   ├── lab4_memory.py                        # Lab 4: Two-tier working & SQLite episodic memory
+│   ├── lab5_connector.py                     # Lab 5: Governed MCP-style connector & Bearer auth
+│   ├── lab6_runtime.py                       # Lab 6: Controlled runtime, budgets & Human Gate
+│   ├── lab7_langgraph.py                     # Lab 7: LangGraph StateGraph & checkpointing
+│   ├── lab8_langgraph.py                     # Lab 8: 4-worker parallel swarm & fan-in reducer
+│   ├── lab9_grounding.py                     # Lab 9: Deep research & cited evidence tables
+│   ├── lab10_resilience.py                   # Lab 10: Self-healing validate/diagnose/repair loop
+│   ├── lab11_sdlc_factory.py                 # Lab 11: Locked spec & SDLC green gate
+│   ├── lab12_governance.py                   # Lab 12: Confidentiality masking & version rollback
+│   ├── lab13_specialists.py                  # Lab 13: 5 engineering discipline specialist packs
+│   └── lab14_capstone.py                     # Lab 14: Integrated capstone deploy() & dashboard
+├── core/                                     # Cross-Cutting Platform Infrastructure
+│   ├── audit.py                              # Append-only audit trail persistence
+│   ├── auth.py                               # Role-based access control (RBAC) helpers
+│   └── notifications.py                      # Institutional notification dispatchers
+├── database/                                 # SQLite Storage & Seed Layer
+│   ├── db.py                                 # Connection pooling (WAL mode) & query helpers
+│   ├── schema.sql                            # Relational schema with FK & check constraints
+│   ├── seed_data.py                          # Cohort seeder (65 students, submissions, rubrics)
+│   ├── seed_opportunities.py                 # Initial 55-opportunity catalog (benchmarks + MNCs)
+│   └── interntrack.db                        # Pre-seeded SQLite database
+├── scripts/                                  # Walkthrough & Manual Verification Utilities
+│   ├── explain_labs_1_to_8.py                # Interactive console walkthrough for Labs 1–8
+│   └── verify_*.py                           # Standalone end-to-end verification scripts
+├── static/                                   # Single-Page Web Application (HTML/CSS/JS)
+│   ├── index.html                            # Main portal UI & navigation views
+│   ├── css/
+│   │   └── styles.css                        # Dark glassmorphic UI + ATS resume sheet CSS
+│   └── js/
+│       ├── app.js                            # Core SPA routing, role switcher & dashboard logic
+│       ├── aura_studio.js                    # 14-Lab interactive AURA Studio UI
+│       ├── resume_builder.js                 # AI Resume & CV Builder (SQLite lookup + ATS)
+│       ├── resume_matcher.js                 # Resume / Skills Auto-Matcher controller
+│       └── workflow.js                       # Submissions, reviews, tracking & evaluation views
+├── tests/                                    # Automated Unittest Suites
+│   ├── test_acceptance.py                    # Core rules & Labs 1–7 acceptance suite (13 tests)
+│   ├── test_lab3_acceptance_all.py           # Lab 3 all-skills API acceptance tests (7 tests)
+│   ├── test_lab8_complete_suite.py           # Lab 8 parallel swarm & gate tests (13 tests)
+│   ├── test_lab9_grounding.py                # Lab 9 grounding & evidence table tests (9 tests)
+│   ├── test_lab10_resilience.py              # Lab 10 ops resilience tests (9 tests)
+│   ├── test_lab11_sdlc_factory.py            # Lab 11 SDLC green gate tests (9 tests)
+│   ├── test_lab12_governance.py              # Lab 12 governance & rollback tests (9 tests)
+│   ├── test_lab13_discipline_specialists.py  # Lab 13 domain specialist tests (9 tests)
+│   ├── test_lab14_capstone.py                # Lab 14 integrated capstone tests (10 tests)
+│   └── test_resume_matcher.py                # Resume / Skills Auto-Matcher unit tests (4 tests)
+├── workflows/                                # Domain Business Workflows
+│   ├── evaluation.py                         # 100-point rubric & 12-credit grading logic
+│   ├── opportunities.py                      # Opportunity catalog & atomic vacancy decrements
+│   ├── resume_matcher.py                     # 100+ skill taxonomy matcher & metadata parser
+│   ├── students.py                           # Student profile CRUD & placed-company logic
+│   ├── submissions.py                        # Versioned submissions & review state machine
+│   └── tracking.py                           # Internship lifecycle & progress reports
+├── .env.example                              # Environment variable template
+├── .gitignore                                # Git ignore rules
+├── config.py                                 # Ports, DB paths, tokens & status constants
+├── LICENSE                                   # MIT License
+├── README.md                                 # Project documentation
+├── requirements.txt                          # Python package dependencies
+├── run_master_verification_1_to_14.py        # Unified 14-lab master test runner (81 tests)
+└── server.py                                 # HTTP REST API & static frontend server
 ```
 
 ---
 
 ## 📜 Regulatory Compliance & Academic Attribution
 
-InternTrack (AURA) was built in compliance with:
-* **AICTE Internship Policy Guidelines:** Governing mandatory 3–4 month industry internships, industry mentor evaluations, and institutional monitoring.
-* **National Education Policy (NEP 2020):** Governing credit-based curricular frameworks, rubric-based continuous evaluations, and the formal sanctioning of 12 academic credits.
-* **Course Worklet Syllabus:** 26ECAC401 Agentic AI Course, Department of Electronics & Communication Engineering and School of Computer Science & Engineering, KLE Technological University.
+* **AICTE Internship Policy Guidelines:** Enforces 3–4 month industry internship tracking, mentor evaluation weights, and institutional governance.
+* **National Education Policy (NEP 2020):** Structured 100-point rubric evaluation leading to 12 academic credits.
+* **Academic Worklet:** 26ECAC401 Agentic AI — KLE Technological University.
 
 ---
 
 ## 📄 License & Contact
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+Licensed under the **MIT License** — see [LICENSE](./LICENSE).
 
 * **Author:** Aishwarya ([GitHub @Aishwarya095](https://github.com/Aishwarya095))
 * **Repository:** [https://github.com/Aishwarya095/InternTrack-Internship-Tracking-Portal](https://github.com/Aishwarya095/InternTrack-Internship-Tracking-Portal)
-* **Cloud Deployment:** [Render Cloud Hosting](https://interntrack-internship-tracking-portal.onrender.com)
+* **Live Deployment:** [https://interntrack-internship-tracking-portal.onrender.com](https://interntrack-internship-tracking-portal.onrender.com)
