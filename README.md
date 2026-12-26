@@ -47,16 +47,30 @@ START ─▶ split ─┬─▶ worker_1 ─┐
 
 ## Quick Start
 
-```bash
-git clone https://github.com/Aishwarya095/InternTrack-Internship-Tracking-Portal.git
-cd InternTrack-Internship-Tracking-Portal
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/Aishwarya095/InternTrack-Internship-Tracking-Portal.git
+   cd InternTrack-Internship-Tracking-Portal
+   ```
 
-python -m venv .venv
-# Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
+2. **Create and activate a virtual environment:**
+   ```bash
+   python -m venv .venv
+   # Windows (PowerShell):
+   .\.venv\Scripts\Activate.ps1
+   # Linux / macOS:
+   source .venv/bin/activate
+   ```
 
-python server.py
-```
+3. **Install dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Start the server:**
+   ```bash
+   python server.py
+   ```
 
 On startup, `server.py` initializes `database/interntrack.db` (`.gitignored`), seeds 65 synthetic student profiles and 55 opportunities, and serves the portal at `http://localhost:8000/`.
 
