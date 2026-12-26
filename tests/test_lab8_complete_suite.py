@@ -324,10 +324,13 @@ class TestLab8CompleteSuite(unittest.TestCase):
             run_id=f"RUN-ERR-{uuid.uuid4().hex[:6].upper()}"
         )
         self.assertEqual(swarm_res["evaluations_count"], 4)
-        self.assertEqual(len(swarm_res["ranked_results"]), 4)
-        statuses = [r["status"] for r in swarm_res["ranked_results"]]
-        self.assertIn("WORKER_ERROR", statuses)
-        self.assertEqual(statuses.count("EVALUATED"), 3)
+        self.assertEqual(len(swarm_res["ranked_results"]), 3)  # Failed worker excluded from ranking
+        self.assertEqual(len(swarm_res["worker_errors"]), 1)
+        self.assertEqual(swarm_res["worker_errors"][0]["status"], "WORKER_ERROR")
+        self.assertIn("could not be evaluated", swarm_res["coordinator_notice"])
+        eval_statuses = [r["status"] for r in swarm_res["evaluations"]]
+        self.assertIn("WORKER_ERROR", eval_statuses)
+        self.assertEqual(eval_statuses.count("EVALUATED"), 3)
         self.assertEqual(swarm_res["status"], "PAUSED_FOR_COORDINATOR_APPROVAL")
 
     def test_12_preferences_omitted_loaded_from_student_submission(self):

@@ -6,10 +6,11 @@ placed-company bypass, and HOD departmental sanction.
 
 import uuid
 from datetime import datetime
-from database.db import query_one, query_all, execute
+from database.db import query_one, query_all, execute, get_connection
 from core.audit import log_event
 from core.notifications import notify
 from workflows.students import get_student_profile, mark_placed_company
+from workflows.opportunities import decrement_vacancy
 
 def create_submission(usn, data, actor_name=None):
     """
@@ -221,36 +222,57 @@ def coordinator_review_submission(sub_id, decision, coordinator_name, data):
         approved_duration = data.get("approved_duration") or "4 Months"
         comments = data.get("coordinator_comments", "Approved after coordinator review.")
 
-        # Update submission status
+        # Atomically transition submission status so concurrent approvals cannot double-approve
         new_status = "COORDINATOR_APPROVED"
-        execute("""
-        UPDATE student_submissions SET
-            status = ?,
-            coordinator_decision = 'APPROVED',
-            coordinator_comments = ?,
-            rejection_reason = NULL,
-            approved_company = ?,
-            approved_role = ?,
-            approved_duration = ?,
-            coordinator_id = ?,
-            coordinator_timestamp = ?
-        WHERE id = ?
-        """, (new_status, comments, approved_company, approved_role, approved_duration, coordinator_name, now, sub_id))
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE student_submissions SET
+                    status = ?,
+                    coordinator_decision = 'APPROVED',
+                    coordinator_comments = ?,
+                    rejection_reason = NULL,
+                    approved_company = ?,
+                    approved_role = ?,
+                    approved_duration = ?,
+                    coordinator_id = ?,
+                    coordinator_timestamp = ?
+                WHERE id = ? AND status NOT IN ('COORDINATOR_APPROVED', 'CONFIRMED')
+                """,
+                (new_status, comments, approved_company, approved_role, approved_duration, coordinator_name, now, sub_id),
+            )
+            claimed = cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
 
-        # Check if opportunity exists to decrement vacancy dynamically
-        opp = query_one("SELECT * FROM opportunities WHERE company LIKE ?", (f"%{approved_company}%",))
-        if opp and opp["available_vacancies"] > 0:
-            new_avail = opp["available_vacancies"] - 1
-            new_filled = opp["filled_vacancies"] + 1
-            opp_status = "CLOSED" if new_avail == 0 else opp["status"]
-            execute("""
-            UPDATE opportunities SET
-                available_vacancies = ?,
-                filled_vacancies = ?,
-                status = ?,
-                updated_at = ?
-            WHERE id = ?
-            """, (new_avail, new_filled, opp_status, now, opp["id"]))
+        if claimed == 0:
+            raise ValueError(f"Submission {sub_id} has already been approved.")
+
+        # Atomically decrement opportunity vacancy if listed in catalog
+        opp = query_one("SELECT id FROM opportunities WHERE company LIKE ?", (f"%{approved_company}%",))
+        if opp:
+            try:
+                decrement_vacancy(opp["id"])
+            except ValueError:
+                # Roll back approval state if no seat remained when competing concurrently
+                execute(
+                    """
+                    UPDATE student_submissions SET
+                        status = ?,
+                        coordinator_decision = NULL,
+                        approved_company = NULL,
+                        approved_role = NULL,
+                        approved_duration = NULL,
+                        coordinator_id = NULL,
+                        coordinator_timestamp = NULL
+                    WHERE id = ?
+                    """,
+                    (old_status, sub_id),
+                )
+                raise
 
         # Create tracking record (or advance to HOD if required)
         intern_id = f"INT-{uuid.uuid4().hex[:6].upper()}"

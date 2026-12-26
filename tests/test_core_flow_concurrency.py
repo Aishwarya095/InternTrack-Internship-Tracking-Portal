@@ -15,9 +15,10 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from aura.sqlite_checkpointer import PersistentRunStore, SqliteSaver
-from aura.swarm_workflow import build_lab8_swarm_graph, lab8_active_runs, run_lab8_langgraph
+from aura.swarm_workflow import _evaluate_preference_worker, build_lab8_swarm_graph, lab8_active_runs, run_lab8_langgraph
 from database.db import execute, query_one
 from workflows.opportunities import check_eligibility_and_vacancy, create_opportunity, decrement_vacancy
+from workflows.submissions import coordinator_review_submission, create_submission
 
 
 class TestCoreFlowAndConcurrency(unittest.TestCase):
@@ -43,9 +44,99 @@ class TestCoreFlowAndConcurrency(unittest.TestCase):
         )
         self.assertEqual(len(res["worker_errors"]), 1)
         self.assertEqual(res["worker_errors"][0]["company"], "InvalidCo 404")
-        self.assertEqual(len(res["eligible_ranked"]), 3)
+        self.assertEqual(len(res["ranked_results"]), 3)
+        self.assertIn("could not be evaluated", res["coordinator_notice"])
         # Highest stipend among eligible (XYZ Labs = 40000, ABC = 35000, PQR = 30000)
-        self.assertEqual(res["eligible_ranked"][0]["company"], "XYZ Labs")
+        self.assertEqual(res["ranked_results"][0]["company"], "XYZ Labs")
+
+    def test_worker_retries_transient_crash_then_succeeds(self):
+        """A transient worker crash is retried automatically before succeeding."""
+        calls = {"count": 0}
+
+        def flaky_eval(usn, opp_id):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                raise RuntimeError("Transient DB timeout")
+            return check_eligibility_and_vacancy(usn, opp_id)
+
+        out = _evaluate_preference_worker(
+            "Worker Retry",
+            "ABC Technologies",
+            {"student_id": "1KG21CS045"},
+            eval_fn=flaky_eval,
+            max_retries=2,
+        )
+        ev = out["evaluations"][0]
+        self.assertEqual(ev["status"], "EVALUATED")
+        self.assertEqual(ev["attempts"], 2)
+        self.assertTrue(ev["is_eligible"])
+
+    def test_worker_exhausts_retries_marks_worker_error(self):
+        """Persistent worker crash exhausts retries and returns WORKER_ERROR."""
+        def crashing_eval(usn, opp_id):
+            raise RuntimeError("Simulated crash")
+
+        out = _evaluate_preference_worker(
+            "Worker Crash",
+            "ABC Technologies",
+            {"student_id": "1KG21CS045"},
+            eval_fn=crashing_eval,
+            max_retries=2,
+        )
+        ev = out["evaluations"][0]
+        self.assertEqual(ev["status"], "WORKER_ERROR")
+        self.assertEqual(ev["attempts"], 3)
+        self.assertFalse(ev["is_eligible"])
+        self.assertEqual(ev["available_vacancies"], 0)
+
+    def test_concurrent_coordinator_approvals_prevent_oversell(self):
+        """Two concurrent coordinator approvals for a 1-vacancy company only grant 1."""
+        comp_name = f"RaceApproval Corp {uuid.uuid4().hex[:6].upper()}"
+        opp = create_opportunity(
+            "Coordinator",
+            {
+                "company": comp_name,
+                "title": "Backend Intern",
+                "domain": "Engineering",
+                "total_vacancies": 1,
+                "deadline": "2026-12-31",
+                "status": "PUBLISHED",
+            },
+        )
+        sub1 = create_submission("1KG21CS045", {"submission_type": "NORMAL", "pref_1_company": comp_name})
+        sub2 = create_submission("1KG21CS008", {"submission_type": "NORMAL", "pref_1_company": comp_name})
+
+        barrier = threading.Barrier(2)
+        outcomes = []
+        lock = threading.Lock()
+
+        def approve_sub(sid):
+            barrier.wait()
+            try:
+                coordinator_review_submission(
+                    sid, "APPROVE", "Dr. Ramesh Kulkarni", {"approved_company": comp_name}
+                )
+                with lock:
+                    outcomes.append("APPROVED")
+            except ValueError:
+                with lock:
+                    outcomes.append("REJECTED_FULL")
+
+        t1 = threading.Thread(target=approve_sub, args=(sub1["id"],))
+        t2 = threading.Thread(target=approve_sub, args=(sub2["id"],))
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        self.assertEqual(outcomes.count("APPROVED"), 1)
+        self.assertEqual(outcomes.count("REJECTED_FULL"), 1)
+        final_opp = query_one("SELECT available_vacancies, status FROM opportunities WHERE id = ?", (opp["id"],))
+        self.assertEqual(final_opp["available_vacancies"], 0)
+        self.assertEqual(final_opp["status"], "CLOSED")
+        execute("DELETE FROM internships WHERE submission_id IN (?, ?)", (sub1["id"], sub2["id"]))
+        execute("DELETE FROM student_submissions WHERE id IN (?, ?)", (sub1["id"], sub2["id"]))
+        execute("DELETE FROM opportunities WHERE id = ?", (opp["id"],))
 
     def test_concurrent_atomic_decrement_vacancy_no_oversell(self):
         """8 concurrent threads racing for 2 seats must strictly grant 2 and reject 6."""

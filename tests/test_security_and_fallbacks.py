@@ -61,7 +61,9 @@ class TestSecurityAndFallbacks(unittest.TestCase):
             preferences=["ABC Technologies", "XYZ Labs", "PQR Solutions", "DEF AI"],
             run_id=f"RUN-NOSTUD-{uuid.uuid4().hex[:6].upper()}"
         )
-        for item in swarm["ranked_results"]:
+        self.assertEqual(len(swarm["ranked_results"]), 0)
+        self.assertEqual(len(swarm["worker_errors"]), 4)
+        for item in swarm["evaluations"]:
             self.assertEqual(item["status"], "WORKER_ERROR")
             self.assertFalse(item["is_eligible"])
             self.assertEqual(item["available_vacancies"], 0)

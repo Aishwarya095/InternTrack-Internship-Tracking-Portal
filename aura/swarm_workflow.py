@@ -21,6 +21,7 @@ from workflows.opportunities import list_opportunities, check_eligibility_and_va
 from workflows.submissions import coordinator_review_submission, create_submission, get_submission_by_id
 from database.db import query_one
 from core.audit import log_event
+from core.notifications import notify
 
 class SwarmGraphState(TypedDict):
     student_id: str
@@ -160,106 +161,137 @@ def _match_opportunity_record(company_name: str, all_opps: List[Dict[str, Any]])
                     return o
     return None
 
-def _evaluate_preference_worker(worker_id: str, company_name: str, state: SwarmGraphState) -> Dict[str, Any]:
+def _evaluate_preference_worker(
+    worker_id: str,
+    company_name: Any,
+    state: SwarmGraphState,
+    eval_fn=None,
+    max_retries: int = 2,
+) -> Dict[str, Any]:
+    """
+    Evaluates one student preference against published opportunities.
+    Retries transient failures up to `max_retries` times before marking WORKER_ERROR
+    so failed branches are excluded from ranking and flagged to the Coordinator.
+    """
     usn = state["student_id"]
     t0 = time.time()
-    try:
-        if not isinstance(company_name, str) or str(company_name).isdigit() or not str(company_name).strip():
-            raise ValueError(f"Invalid company identifier '{company_name}'. Expected company name string.")
+    attempts = 0
+    last_exc: Optional[Exception] = None
 
-        all_opps = list_opportunities(status="PUBLISHED")
-        matched = _match_opportunity_record(company_name, all_opps)
-
-        if not matched:
-            raise ValueError(f"Opportunity '{company_name}' not found in published catalog.")
-
+    while attempts <= max_retries:
+        attempts += 1
         try:
-            eval_res = check_eligibility_and_vacancy(usn, matched["id"])
-        except Exception as lookup_exc:
-            prof = state.get("student_profile")
-            if not isinstance(prof, dict) or prof.get("found") is False or prof.get("cgpa") is None:
-                raise ValueError(f"Student profile '{usn}' not found or missing CGPA; eligibility check failed.") from lookup_exc
-            cand_cgpa = float(prof["cgpa"])
-            cand_backlogs = int(prof.get("backlogs", 0) or 0)
-            is_elig = (cand_cgpa >= float(matched.get("min_cgpa", 0.0) or 0.0)) and (cand_backlogs <= int(matched.get("max_backlogs", 0) or 0))
-            eval_res = {
-                "student_usn": usn,
-                "opportunity_id": matched["id"],
+            if not isinstance(company_name, str) or str(company_name).isdigit() or not str(company_name).strip():
+                raise ValueError(f"Invalid company identifier '{company_name}'. Expected company name string.")
+
+            all_opps = list_opportunities(status="PUBLISHED")
+            matched = _match_opportunity_record(company_name, all_opps)
+
+            if not matched:
+                raise ValueError(f"Opportunity '{company_name}' not found in published catalog.")
+
+            evaluator = eval_fn or check_eligibility_and_vacancy
+            try:
+                eval_res = evaluator(usn, matched["id"])
+            except ValueError as lookup_exc:
+                prof = state.get("student_profile")
+                if not isinstance(prof, dict) or prof.get("found") is False or prof.get("cgpa") is None:
+                    raise ValueError(f"Student profile '{usn}' not found or missing CGPA; eligibility check failed.") from lookup_exc
+                cand_cgpa = float(prof["cgpa"])
+                cand_backlogs = int(prof.get("backlogs", 0) or 0)
+                is_elig = (cand_cgpa >= float(matched.get("min_cgpa", 0.0) or 0.0)) and (cand_backlogs <= int(matched.get("max_backlogs", 0) or 0))
+                eval_res = {
+                    "student_usn": usn,
+                    "opportunity_id": matched["id"],
+                    "company": matched["company"],
+                    "is_eligible": is_elig,
+                    "available_vacancies": int(matched.get("available_vacancies", 0) or 0),
+                    "status_explanation": "Eligible" if is_elig else "CGPA/backlog requirement not met"
+                }
+
+            duration_ms = round((time.time() - t0) * 1000, 2)
+
+            title_resolved = matched.get("title") or "Engineering Intern"
+            loc_resolved = matched.get("location") or "Unknown"
+            stipend_resolved = float(matched.get("stipend_monthly") or 0.0)
+            avail_vac = int(matched.get("available_vacancies") or 0)
+            is_eligible_flag = bool(eval_res.get("is_eligible", False))
+
+            eval_record = {
+                "worker": worker_id,
                 "company": matched["company"],
-                "is_eligible": is_elig,
-                "available_vacancies": int(matched.get("available_vacancies", 0) or 0),
-                "status_explanation": "Eligible" if is_elig else "CGPA/backlog requirement not met"
+                "title": title_resolved,
+                "location": loc_resolved,
+                "min_cgpa": float(matched.get("min_cgpa") or 0.0),
+                "available_vacancies": avail_vac,
+                "stipend_monthly": stipend_resolved,
+                "is_eligible": is_eligible_flag,
+                "status": "EVALUATED",
+                "attempts": attempts,
+                "status_explanation": eval_res.get("status_explanation", "Eligible" if is_eligible_flag else "Ineligible"),
+                "duration_ms": duration_ms
             }
 
-        duration_ms = round((time.time() - t0) * 1000, 2)
+            trace_item = {
+                "node": f"Worker Agent ({worker_id})",
+                "company": eval_record["company"],
+                "action": "parallel_eval",
+                "attempts": attempts,
+                "is_eligible": eval_record["is_eligible"],
+                "available_vacancies": eval_record["available_vacancies"],
+                "stipend_monthly": stipend_resolved,
+                "duration_ms": duration_ms
+            }
 
-        title_resolved = matched.get("title") or "Engineering Intern"
-        loc_resolved = matched.get("location") or "Unknown"
-        stipend_resolved = float(matched.get("stipend_monthly") or 0.0)
-        avail_vac = int(matched.get("available_vacancies") or 0)
-        is_eligible_flag = bool(eval_res.get("is_eligible", False))
+            return {
+                "evaluations": [eval_record],
+                "execution_trace": [trace_item]
+            }
+        except ValueError as exc:
+            # Deterministic validation failure (bad input / unknown company / missing profile)
+            last_exc = exc
+            break
+        except Exception as exc:
+            # Transient worker crash / DB contention: retry up to max_retries
+            last_exc = exc
+            if attempts <= max_retries:
+                time.sleep(0.01 * attempts)
+                continue
+            break
 
-        eval_record = {
-            "worker": worker_id,
-            "company": matched["company"],
-            "title": title_resolved,
-            "location": loc_resolved,
-            "min_cgpa": float(matched.get("min_cgpa") or 0.0),
-            "available_vacancies": avail_vac,
-            "stipend_monthly": stipend_resolved,
-            "is_eligible": is_eligible_flag,
-            "status": "EVALUATED",
-            "status_explanation": eval_res.get("status_explanation", "Eligible" if is_eligible_flag else "Ineligible"),
-            "duration_ms": duration_ms
-        }
-
-        trace_item = {
-            "node": f"Worker Agent ({worker_id})",
-            "company": eval_record["company"],
-            "action": "parallel_eval",
-            "is_eligible": eval_record["is_eligible"],
-            "available_vacancies": eval_record["available_vacancies"],
-            "stipend_monthly": stipend_resolved,
-            "duration_ms": duration_ms
-        }
-
-        return {
-            "evaluations": [eval_record],
-            "execution_trace": [trace_item]
-        }
-
-    except Exception as exc:
-        duration_ms = round((time.time() - t0) * 1000, 2)
-        err_str = str(exc)
-        eval_record = {
-            "worker": worker_id,
-            "company": str(company_name),
-            "title": "Error / Unresolved",
-            "location": "Unknown",
-            "min_cgpa": 0.0,
-            "available_vacancies": 0,
-            "stipend_monthly": 0.0,
-            "is_eligible": False,
-            "status": "WORKER_ERROR",
-            "error": err_str,
-            "status_explanation": f"Worker Evaluation Error: {err_str}",
-            "duration_ms": duration_ms
-        }
-        trace_item = {
-            "node": f"Worker Agent ({worker_id})",
-            "company": str(company_name),
-            "action": "parallel_eval_error",
-            "status": "WORKER_ERROR",
-            "error": err_str,
-            "is_eligible": False,
-            "available_vacancies": 0,
-            "stipend_monthly": 0.0,
-            "duration_ms": duration_ms
-        }
-        return {
-            "evaluations": [eval_record],
-            "execution_trace": [trace_item]
-        }
+    duration_ms = round((time.time() - t0) * 1000, 2)
+    err_str = str(last_exc) if last_exc else "Unknown worker failure"
+    eval_record = {
+        "worker": worker_id,
+        "company": str(company_name),
+        "title": "Error / Unresolved",
+        "location": "Unknown",
+        "min_cgpa": 0.0,
+        "available_vacancies": 0,
+        "stipend_monthly": 0.0,
+        "is_eligible": False,
+        "status": "WORKER_ERROR",
+        "attempts": attempts,
+        "error": err_str,
+        "status_explanation": f"Worker Evaluation Error: {err_str}",
+        "duration_ms": duration_ms
+    }
+    trace_item = {
+        "node": f"Worker Agent ({worker_id})",
+        "company": str(company_name),
+        "action": "parallel_eval_error",
+        "status": "WORKER_ERROR",
+        "attempts": attempts,
+        "error": err_str,
+        "is_eligible": False,
+        "available_vacancies": 0,
+        "stipend_monthly": 0.0,
+        "duration_ms": duration_ms
+    }
+    return {
+        "evaluations": [eval_record],
+        "execution_trace": [trace_item]
+    }
 
 # Discrete Worker Nodes for the 4 Branches
 def worker_1_agent(state: SwarmGraphState) -> Dict[str, Any]:
@@ -298,16 +330,18 @@ def fan_in_node(state: SwarmGraphState) -> Dict[str, Any]:
             vacancies
         )
 
-    ranked = sorted(evals, key=rank_key, reverse=True)
-    valid_candidates = [r for r in ranked if r.get("status") != "WORKER_ERROR"]
+    valid_evals = [r for r in evals if r.get("status") != "WORKER_ERROR"]
+    failed_evals = [r for r in evals if r.get("status") == "WORKER_ERROR"]
+    ranked = sorted(valid_evals, key=rank_key, reverse=True)
 
     trace_item = {
         "node": "Fan-In Node",
         "action": "fan_in_merge",
         "total_evaluated": len(evals),
-        "valid_candidates": len(valid_candidates),
-        "excluded_errors": len(evals) - len(valid_candidates),
-        "best_ranked_company": valid_candidates[0]["company"] if valid_candidates else None
+        "valid_candidates": len(ranked),
+        "excluded_errors": len(failed_evals),
+        "failed_companies": [f.get("company") for f in failed_evals],
+        "best_ranked_company": ranked[0]["company"] if ranked else None
     }
     return {
         "ranked_results": ranked,
@@ -317,13 +351,28 @@ def fan_in_node(state: SwarmGraphState) -> Dict[str, Any]:
 def human_approval_gate_node(state: SwarmGraphState) -> Dict[str, Any]:
     """
     Coordinator Human Gate: Halts consequential action until Coordinator approval.
+    Explicitly informs the Coordinator if any preference failed evaluation.
     """
     valid_candidates = [r for r in state.get("ranked_results", []) if r.get("status") != "WORKER_ERROR"]
+    failed_workers = [r for r in state.get("evaluations", []) if r.get("status") == "WORKER_ERROR"]
     best = valid_candidates[0] if valid_candidates else None
+
+    warning_msg = ""
+    if failed_workers:
+        failed_names = ", ".join(str(w.get("company")) for w in failed_workers)
+        warning_msg = f" Notice: {len(failed_workers)} preference(s) could not be evaluated (WORKER_ERROR) and were excluded from ranking: {failed_names}."
+        notify(
+            "COORDINATOR",
+            "Swarm Worker Error Alert",
+            f"Run for {state['student_id']}: {len(failed_workers)} preference(s) failed evaluation ({failed_names}) and were excluded from ranking."
+        )
+
     trace_item = {
         "node": "Coordinator Approval Gate",
         "action": "pause_for_signoff",
         "recommended_choice": best["company"] if best else "None",
+        "excluded_errors": len(failed_workers),
+        "coordinator_warning": warning_msg.strip() if warning_msg else None,
         "status": "PAUSED_FOR_COORDINATOR_APPROVAL"
     }
 
@@ -333,7 +382,7 @@ def human_approval_gate_node(state: SwarmGraphState) -> Dict[str, Any]:
         actor_role="SYSTEM_AGENT",
         action="HUMAN_APPROVAL_GATE_TRIGGERED",
         record_id=run_id,
-        comments=f"Swarm evaluated 4 preferences. Recommended top candidate: {best['company'] if best else 'None'}. Paused awaiting Coordinator signoff."
+        comments=f"Swarm evaluated {len(state.get('evaluations', []))} preferences ({len(valid_candidates)} ranked, {len(failed_workers)} WORKER_ERROR excluded). Recommended top candidate: {best['company'] if best else 'None'}.{warning_msg}"
     )
 
     return {
@@ -539,8 +588,14 @@ def run_lab8_langgraph(student_usn="1KG21CS045", preferences=None, run_id=None, 
         "execution_trace": final_output["execution_trace"]
     }
 
-    worker_errors = [r for r in final_output["ranked_results"] if r.get("status") == "WORKER_ERROR"]
-    eligible_ranked = [r for r in final_output["ranked_results"] if r.get("status") != "WORKER_ERROR"]
+    worker_errors = [r for r in final_output["evaluations"] if r.get("status") == "WORKER_ERROR"]
+    eligible_ranked = final_output["ranked_results"]
+    coordinator_notice = (
+        f"Warning: {len(worker_errors)} preference(s) could not be evaluated (WORKER_ERROR) and were excluded from ranking: "
+        + ", ".join(str(e.get("company")) for e in worker_errors)
+        if worker_errors
+        else "All 4 preferences evaluated cleanly."
+    )
 
     return {
         "lab": "Lab 8: LangGraph Parallel Swarm",
@@ -552,9 +607,11 @@ def run_lab8_langgraph(student_usn="1KG21CS045", preferences=None, run_id=None, 
         "submission_id": submission_id,
         "preferences_evaluated": prefs,
         "evaluations_count": len(final_output["evaluations"]),
-        "ranked_results": final_output["ranked_results"],
+        "evaluations": final_output["evaluations"],
+        "ranked_results": eligible_ranked,
         "eligible_ranked": eligible_ranked,
         "worker_errors": worker_errors,
+        "coordinator_notice": coordinator_notice,
         "execution_trace": final_output["execution_trace"],
         "approval_status": status_str,
         "duration_ms": elapsed_ms,

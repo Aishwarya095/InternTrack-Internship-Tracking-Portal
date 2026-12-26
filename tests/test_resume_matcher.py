@@ -58,5 +58,16 @@ class TestResumeMatcher(unittest.TestCase):
         with self.assertRaises(ValueError):
             match_resume_to_opportunities("Too short")
 
+    def test_semantic_tfidf_similarity_boosts_contextual_match(self):
+        semantic_resume = """
+        Final-year student working on neural networks, deep learning model training,
+        and container orchestration in Linux cloud environments.
+        """
+        res = match_resume_to_opportunities(semantic_resume)
+        self.assertEqual(res["status"], "SUCCESS")
+        top = res["matches"][0]
+        self.assertIn("semantic_similarity", top)
+        self.assertGreater(top["semantic_similarity"], 0.0)
+
 if __name__ == "__main__":
     unittest.main()

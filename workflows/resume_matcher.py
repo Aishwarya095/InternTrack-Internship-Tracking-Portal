@@ -6,6 +6,8 @@ and computes real-time skill-match percentages across all active catalog opportu
 
 import re
 import json
+import math
+from collections import Counter
 from datetime import datetime
 from database.db import query_all, query_one
 from core.audit import log_event
@@ -191,6 +193,69 @@ def extract_metadata_from_resume(text: str) -> dict:
     }
 
 
+def _tokenize_semantic(text: str):
+    """Extracts normalized tokens with domain phrase expansions for TF-IDF similarity."""
+    lower = (text or "").lower()
+    expansions = {
+        "neural network": "pytorch tensorflow deep learning",
+        "neural networks": "pytorch tensorflow deep learning",
+        "container orchestration": "docker kubernetes devops",
+        "containers": "docker kubernetes",
+        "restful api": "rest apis fastapi backend",
+        "rest api": "rest apis fastapi backend",
+        "relational database": "sql postgresql",
+        "cloud deployment": "aws azure cloud",
+        "continuous integration": "ci/cd devops",
+        "machine intelligence": "machine learning ai",
+    }
+    for phrase, extra in expansions.items():
+        if phrase in lower:
+            lower = f"{lower} {extra}"
+    tokens = re.findall(r"[a-z0-9\+\.#/]+", lower)
+    stop = {"the", "and", "for", "with", "in", "of", "to", "a", "an", "on", "at", "or", "is", "as", "by"}
+    return [t for t in tokens if len(t) > 1 and t not in stop]
+
+
+def _compute_tfidf_cosine_scores(resume_text: str, opps: list) -> dict:
+    """Computes TF-IDF cosine similarity (0.0 to 1.0) between resume text and catalog opportunities."""
+    res_tokens = _tokenize_semantic(resume_text)
+    if not res_tokens or not opps:
+        return {}
+
+    docs = []
+    for opp in opps:
+        opp_text = " ".join([
+            opp.get("title") or "",
+            opp.get("domain") or "",
+            opp.get("description") or "",
+            opp.get("required_skills") or "",
+        ])
+        docs.append(_tokenize_semantic(opp_text))
+
+    all_docs = [res_tokens] + docs
+    n_docs = len(all_docs)
+    df = Counter()
+    for d in all_docs:
+        for tok in set(d):
+            df[tok] += 1
+
+    def tfidf_vec(tokens):
+        tf = Counter(tokens)
+        total = max(len(tokens), 1)
+        return {t: (cnt / total) * (math.log((n_docs + 1) / (df[t] + 1)) + 1.0) for t, cnt in tf.items()}
+
+    v_res = tfidf_vec(res_tokens)
+    res_norm = math.sqrt(sum(v * v for v in v_res.values())) or 1.0
+
+    scores = {}
+    for opp, doc_tokens in zip(opps, docs):
+        v_opp = tfidf_vec(doc_tokens)
+        opp_norm = math.sqrt(sum(v * v for v in v_opp.values())) or 1.0
+        dot = sum(v_res[t] * v_opp[t] for t in v_res if t in v_opp)
+        scores[opp["id"]] = round(dot / (res_norm * opp_norm), 4)
+    return scores
+
+
 def match_resume_to_opportunities(resume_text: str, student_usn: str = None) -> dict:
     """
     Core Engine:
@@ -224,6 +289,7 @@ def match_resume_to_opportunities(resume_text: str, student_usn: str = None) -> 
 
     results = []
     normalized_candidate_skills = {s.lower(): s for s in detected_skills}
+    semantic_scores = _compute_tfidf_cosine_scores(resume_text, opps)
 
     for opp in opps:
         raw_req_skills = opp.get("required_skills") or ""
@@ -254,17 +320,18 @@ def match_resume_to_opportunities(resume_text: str, student_usn: str = None) -> 
         total_req = len(req_skills_list)
         match_count = len(matched_skills)
 
-        # Baseline percentage
+        # Baseline weighted skill match + TF-IDF cosine semantic similarity
         if total_req > 0:
-            base_score = (match_count / total_req) * 100.0
+            skill_score = (match_count / total_req) * 100.0
         else:
-            base_score = 70.0
+            skill_score = 70.0
 
-        # Quality bonus: if candidate has extra tech skills
+        sem_sim = semantic_scores.get(opp["id"], 0.0)
+        sem_boost = sem_sim * 25.0
         bonus = min(10.0, max(0.0, (len(detected_skills) - match_count) * 1.5))
-        final_score = round(min(98.0, base_score + bonus), 1)
+        final_score = round(min(98.0, (0.85 * skill_score) + sem_boost + bonus), 1)
 
-        # If all required matched, allow up to 99-100%
+        # If all required matched, allow 99%
         if match_count >= total_req and total_req > 0:
             final_score = 99.0
 
@@ -314,6 +381,7 @@ def match_resume_to_opportunities(resume_text: str, student_usn: str = None) -> 
             "fit_color": fit_color,
             "matched_skills": matched_skills,
             "missing_skills": missing_skills,
+            "semantic_similarity": sem_sim,
             "is_cgpa_eligible": is_cgpa_eligible,
             "cgpa_gap": cgpa_gap,
             "recommendation_reason": reason

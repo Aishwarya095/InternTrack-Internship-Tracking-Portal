@@ -3,7 +3,7 @@
 
 [![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![Workflow Engine](https://img.shields.io/badge/Orchestration-LangGraph-purple.svg)](https://github.com/langchain-ai/langgraph)
-[![Pytest Suite](https://img.shields.io/badge/pytest-100%2F100%20PASS-success.svg)](./tests/)
+[![Pytest Suite](https://img.shields.io/badge/pytest-104%2F104%20PASS-success.svg)](./tests/)
 [![Governance](https://img.shields.io/badge/Workflow%20Governance-Human--in--the--Loop-orange.svg)](#-guiding-institutional-principle)
 [![Deployment](https://img.shields.io/badge/Deployment-Live%20on%20Render-emerald.svg)](https://interntrack-internship-tracking-portal.onrender.com)
 [![License](https://img.shields.io/badge/License-MIT-gray.svg)](./LICENSE)
@@ -51,7 +51,7 @@ It implements a deterministic **LangGraph multi-agent workflow** with persistent
 Under university academic statutes, automated workers cannot execute consequential academic commits without faculty sign-off:
 * **Company Placement Commitments** pause at a persistent `SqliteSaver` checkpoint (`PAUSED_FOR_COORDINATOR_APPROVAL`) until a **Coordinator** approves.
 * **12-Credit Sanctions & Final Grades (`S` / `A` / `B` / `C` / `D` / `F`)** require named **Coordinator** / **Head of Department (HOD)** approval.
-* **Fail-Closed Error Isolation:** Any worker encountering missing student data or an unresolved opportunity emits `WORKER_ERROR` with `is_eligible = False` and `0` vacancies, and is surfaced to the Coordinator while excluded from recommendations and commits.
+* **Fail-Closed Error Isolation & Retries:** Workers retry transient failures (up to 2 retries) before emitting `WORKER_ERROR` with `is_eligible = False` and `0` vacancies; failed preferences are excluded from `ranked_results` and trigger a Coordinator alert.
 
 ---
 
@@ -108,9 +108,9 @@ flowchart TD
 * **3-Step Guided Wizard:** Walks students through *1. Academic Identity*, *2. Skills & Projects* (100+ clickable skill chips), and *3. Review & Match*.
 * **Live ATS Preview & Export:** Renders a print-ready ATS white-paper sheet with Print/PDF export, plain-text copy, and **1-click transfer** directly into the Skills Auto-Matcher.
 
-### 2. 📄 Rule-Based Skills Auto-Matcher (`workflows/resume_matcher.py`)
-* **Rule-Based Skill Extraction:** Uses deterministic pattern matching across a 100+ skill taxonomy (Python, PyTorch, React, Docker, Kubernetes, SQL, AWS, etc.) and regex extraction for CGPA/branch metadata.
-* **Skill-Gap Breakdown & Ranking:** Ranks active catalog internships by match percentage and eligibility while listing matched and missing skills.
+### 2. 📄 Hybrid Rule-Based + TF-IDF Skills Auto-Matcher (`workflows/resume_matcher.py`)
+* **Rule-Based Skill Extraction + TF-IDF Cosine Similarity:** Combines deterministic pattern matching across a 100+ skill taxonomy and regex CGPA/branch extraction with TF-IDF vector cosine similarity (over unigrams and domain phrases) against catalog descriptions.
+* **Skill-Gap Breakdown & Ranking:** Ranks active catalog internships by combined score and eligibility while listing matched and missing skills.
 
 ### 3. 🤖 LangGraph Parallel Multi-Agent Workflow (`aura/swarm_workflow.py`, `aura/sqlite_checkpointer.py`)
 * **4-Worker Fan-Out / Fan-In:** Evaluates up to 4 company preferences concurrently against live SQLite CGPA, backlog, branch, and vacancy rules.
@@ -161,7 +161,7 @@ Observed on local Windows / Python 3.14 against the seeded 55-opportunity SQLite
   * *AI/ML Profile (CGPA 8.8):* **`10.79 ms`** → Top Match: **Tata Consultancy Services (TCS)** (`99.0%`, `EXCELLENT MATCH`)
   * *Full-Stack Profile (CGPA 7.5):* **`7.71 ms`** → Top Match: **PQR Solutions** (`99.0%`, `EXCELLENT MATCH`)
   * *Cloud/DevOps Profile (CGPA 7.9):* **`6.86 ms`** → Top Match: **GlobalTech Systems** (`99.0%`, `EXCELLENT MATCH`)
-* **Clean-Clone Test Suite:** **`100 / 100` tests passing** via `python -m pytest -q` from a freshly wiped database (including concurrent vacancy decrement and cross-restart `SqliteSaver` recovery tests).
+* **Clean-Clone Test Suite:** **`104 / 104` tests passing** via `python -m pytest -q` from a freshly wiped database (including concurrent vacancy decrement, concurrent coordinator approval, worker retry exhaustion, TF-IDF matching, and cross-restart `SqliteSaver` recovery tests).
 
 ---
 
@@ -238,10 +238,10 @@ No manual database seeding or separate server startup is required. `tests/confte
 ```bash
 python -m pytest -q
 ```
-Runs **100 tests** across:
-- Workflow engine, concurrency race safety (8 threads on 2 seats), and `SqliteSaver` persistence (`tests/test_core_flow_concurrency.py`)
+Runs **104 tests** across:
+- Workflow engine, concurrency race safety (8 threads on 2 seats & concurrent approvals), worker retries, and `SqliteSaver` persistence (`tests/test_core_flow_concurrency.py`)
 - Auth hashing, environment secret checks, and fail-closed workers (`tests/test_security_and_fallbacks.py`)
-- Rule-based Resume Matcher & skill contracts (`tests/test_resume_matcher.py`, `tests/test_lab3_acceptance_all.py`)
+- Rule-based + TF-IDF Resume Matcher & skill contracts (`tests/test_resume_matcher.py`, `tests/test_lab3_acceptance_all.py`)
 - Multi-agent swarm, grounding, resilience, SDLC gate, governance, and specialist suites (`tests/test_acceptance.py`, `tests/test_lab8_complete_suite.py` – `tests/test_lab14_capstone.py`)
 
 ### 2. Unified Master Runner (81 Tests)
