@@ -198,7 +198,7 @@ def explain_lab5():
 [LIVE CODE EXECUTION]:
 """)
     # Valid Coordinator Token
-    coord_token = "INTERNTRACK_GOVERNED_MCP_TOKEN_2026"
+    coord_token = mcp_connector.issue_token("SYSTEM_ADMIN", "COORDINATOR")
     profile = mcp_connector.read_student_profile("1KG21CS045", token=coord_token)
     print(f"1. Authorized Access (Coordinator Token):")
     print(f"   -> Retrieved: {profile['name']} | CGPA: {profile['cgpa']}")

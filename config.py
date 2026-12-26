@@ -14,11 +14,11 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 PORT = int(os.environ.get("PORT", 8000))
 HOST = os.environ.get("HOST", "0.0.0.0")
 
-# Governed MCP Connector Secret Key (Configurable via Environment Variable)
-INTERNTRACK_GOVERNED_MCP_TOKEN = os.environ.get("INTERNTRACK_GOVERNED_MCP_TOKEN", "INTERNTRACK_GOVERNED_MCP_TOKEN_2026")
+# Governed MCP Connector Secret Key (Set via INTERNTRACK_GOVERNED_MCP_TOKEN env var; ephemeral random key generated if unset)
+INTERNTRACK_GOVERNED_MCP_TOKEN = os.environ.get("INTERNTRACK_GOVERNED_MCP_TOKEN")
 
-# RapidAPI / Indeed Real-Time Job Search Key (Configured from User's RapidAPI Account)
-RAPIDAPI_KEY = os.environ.get("RAPIDAPI_KEY", "eb25d7a892msh3e21b1a10a0542fp191103jsna0a685e07a28")
+# RapidAPI / Indeed Real-Time Job Search Key (Must be supplied via RAPIDAPI_KEY env var)
+RAPIDAPI_KEY = os.environ.get("RAPIDAPI_KEY", "")
 
 # Roles
 ROLE_STUDENT = "STUDENT"

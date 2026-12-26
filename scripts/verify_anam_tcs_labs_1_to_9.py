@@ -194,7 +194,7 @@ def test_anam_all_labs():
     print("\n" + "-" * 80)
     print(">>> [LAB 5] Governed MCP Connector (RBAC & Security Gate)")
     print("-" * 80)
-    coord_token = "INTERNTRACK_GOVERNED_MCP_TOKEN_2026"
+    coord_token = mcp_connector.issue_token("SYSTEM_ADMIN", "COORDINATOR")
     mcp_prof = mcp_connector.read_student_profile(anam_profile["usn"], token=coord_token)
     print(f"1. Authorized Access (Coordinator Token): Retrieved {mcp_prof['name']} (CGPA {mcp_prof['cgpa']})")
 

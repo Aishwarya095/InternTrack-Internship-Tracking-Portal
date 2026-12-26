@@ -39,11 +39,11 @@ class TestLab3DistinctSkills(unittest.TestCase):
         """Skill 1 Reusability: Successfully creates distinct roadmap for Student B."""
         res = call_lab3_api({
             "skill": "InternshipPlanSkill",
-            "student_usn": "1KG21IS099" # Pooja Hegde, ISE
+            "student_usn": "01FE21BCS003" # Pooja Hegde, ISE
         })
         self.assertEqual(res["candidate"]["name"], "Pooja Hegde")
         self.assertEqual(res["candidate"]["branch"], "ISE")
-        self.assertEqual(res["candidate"]["usn"], "1KG21IS099")
+        self.assertEqual(res["candidate"]["usn"], "01FE21BCS003")
         self.assertTrue(res["is_valid"])
 
     def test_03_skill2_application_validator_success(self):

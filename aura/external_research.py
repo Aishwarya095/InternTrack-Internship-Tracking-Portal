@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, date
 try:
     from config import RAPIDAPI_KEY as DEFAULT_RAPIDAPI_KEY
 except Exception:
-    DEFAULT_RAPIDAPI_KEY = "eb25d7a892msh3e21b1a10a0542fp191103jsna0a685e07a28"
+    DEFAULT_RAPIDAPI_KEY = ""
 
 class ExternalOpportunityResearcher:
     """
@@ -218,13 +218,16 @@ class ExternalOpportunityResearcher:
     def _query_indeed_via_rapidapi(cls, query: str, location: str, limit: int, hours_old: int = 48) -> List[Dict[str, Any]]:
         """
         Direct Indeed aggregator query using RapidAPI JSearch with date_posted filter.
-        Returns live indeed.com / linkedin.com job URLs.
+        Returns live indeed.com / linkedin.com job URLs when RAPIDAPI_KEY is configured.
         """
+        api_key = os.environ.get("RAPIDAPI_KEY") or cls.RAPIDAPI_KEY
+        if not api_key:
+            return []
         try:
             date_filter = "today" if hours_old <= 24 else "3days"
             url = f"https://{cls.INDEED_RAPIDAPI_HOST}/search?query={urllib.parse.quote(query)}+in+{urllib.parse.quote(location)}&date_posted={date_filter}&num_pages=1"
             headers = {
-                "X-RapidAPI-Key": cls.RAPIDAPI_KEY,
+                "X-RapidAPI-Key": api_key,
                 "X-RapidAPI-Host": cls.INDEED_RAPIDAPI_HOST
             }
             req = urllib.request.Request(url, headers=headers)

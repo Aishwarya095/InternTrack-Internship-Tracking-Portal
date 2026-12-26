@@ -7,6 +7,7 @@ try:
     from database.seed_opportunities import ALL_INITIAL_OPPORTUNITIES
 except ImportError:
     from seed_opportunities import ALL_INITIAL_OPPORTUNITIES
+from core.auth import hash_password
 
 def seed():
     db_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'database', 'interntrack.db')
@@ -159,18 +160,21 @@ def seed():
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, all_students)
     
-    # Also ensure all students have user accounts for login
+    # Also ensure all students have user accounts for login (passwords stored salted & hashed)
+    student_pw_hash = hash_password("student123")
+    coord_pw_hash = hash_password("coord123")
+    hod_pw_hash = hash_password("hod123")
     user_rows = []
     for s in all_students:
         usn = s[0]
         name = s[1]
         email = s[4]
         uid = f"USR-{usn}"
-        user_rows.append((uid, email, "student123", "STUDENT", usn, name, 1, now_str))
+        user_rows.append((uid, email, student_pw_hash, "STUDENT", usn, name, 1, now_str))
     
     # Add coordinator and HOD
-    user_rows.append(("USR-COORD", "coordinator@kletech.ac.in", "coord123", "COORDINATOR", None, "Dr. Ramesh Kulkarni (Internship Coordinator)", 1, now_str))
-    user_rows.append(("USR-HOD", "hod.cse@kletech.ac.in", "hod123", "HOD", None, "Prof. Sunita Deshmukh (Head of Department)", 1, now_str))
+    user_rows.append(("USR-COORD", "coordinator@kletech.ac.in", coord_pw_hash, "COORDINATOR", None, "Dr. Ramesh Kulkarni (Internship Coordinator)", 1, now_str))
+    user_rows.append(("USR-HOD", "hod.cse@kletech.ac.in", hod_pw_hash, "HOD", None, "Prof. Sunita Deshmukh (Head of Department)", 1, now_str))
     
     cursor.execute("DELETE FROM users;")
     cursor.executemany("""

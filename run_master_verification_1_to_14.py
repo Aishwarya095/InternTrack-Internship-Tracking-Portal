@@ -8,13 +8,13 @@ sys.path.insert(0, current_dir)
 
 test_files = [
     ('Labs 1-7 (Main Acceptance Suite)', 'tests/test_acceptance.py'),
-    ('Lab 8 (Parallel Swarm & Human Gate)', 'test_lab8_complete_suite.py'),
-    ('Lab 9 (Deep Research & Grounding)', 'test_lab9_grounding.py'),
-    ('Lab 10 (Ops Resilience & Self-Healing)', 'test_lab10_resilience.py'),
-    ('Lab 11 (SDLC Factory & Green Gate)', 'test_lab11_sdlc_factory.py'),
-    ('Lab 12 (Safety, Masking & Rollback)', 'test_lab12_governance.py'),
-    ('Lab 13 (Discipline Specialists & Invariants)', 'test_lab13_discipline_specialists.py'),
-    ('Lab 14 (Capstone Team-Owned System)', 'test_lab14_capstone.py')
+    ('Lab 8 (Parallel Swarm & Human Gate)', 'tests/test_lab8_complete_suite.py'),
+    ('Lab 9 (Deep Research & Grounding)', 'tests/test_lab9_grounding.py'),
+    ('Lab 10 (Ops Resilience & Self-Healing)', 'tests/test_lab10_resilience.py'),
+    ('Lab 11 (SDLC Factory & Green Gate)', 'tests/test_lab11_sdlc_factory.py'),
+    ('Lab 12 (Safety, Masking & Rollback)', 'tests/test_lab12_governance.py'),
+    ('Lab 13 (Discipline Specialists & Invariants)', 'tests/test_lab13_discipline_specialists.py'),
+    ('Lab 14 (Capstone Team-Owned System)', 'tests/test_lab14_capstone.py')
 ]
 
 results = []

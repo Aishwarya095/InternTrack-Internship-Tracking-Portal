@@ -25,7 +25,7 @@ import time
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database.db import init_db, query_one
 from database.seed_data import seed
@@ -359,7 +359,7 @@ class TestLab8CompleteSuite(unittest.TestCase):
     def test_13_labs_1_to_7_regression(self):
         """TEST 13: Labs 1-7 regression -> All existing acceptance tests remain PASS."""
         import subprocess
-        repo_root = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         result = subprocess.run(
             [sys.executable, "-m", "unittest", "tests/test_acceptance.py"],
             capture_output=True,

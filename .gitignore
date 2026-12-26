@@ -6,8 +6,16 @@ __pycache__/
 # Pytest cache
 .pytest_cache/
 
+# Local SQLite database (auto-generated on startup from schema.sql + seed_data.py)
+*.db
+*.sqlite3
+database/*.db
+
 # Environments & OS files
 .env
+.venv/
+venv/
+env/
 .DS_Store
 Thumbs.db
 *.tmp

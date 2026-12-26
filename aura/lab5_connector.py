@@ -14,6 +14,7 @@ Fronts:
 import time
 import hmac
 import hashlib
+import secrets
 from config import INTERNTRACK_GOVERNED_MCP_TOKEN
 from database.db import query_one, query_all
 from workflows.students import get_student_profile
@@ -26,7 +27,7 @@ class MCPConnectorServer:
     Enforces Bearer token authentication, role-based authorization, and transparent audit logging.
     """
     def __init__(self, auth_token=None):
-        self.auth_token = auth_token or INTERNTRACK_GOVERNED_MCP_TOKEN
+        self.auth_token = auth_token or INTERNTRACK_GOVERNED_MCP_TOKEN or secrets.token_urlsafe(32)
         self.access_logs = []
 
     def issue_token(self, actor_id: str, role: str) -> str:

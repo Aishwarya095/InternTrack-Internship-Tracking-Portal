@@ -121,10 +121,8 @@ def split_node(state: SwarmGraphState) -> Dict[str, Any]:
     if not profile:
         profile = {
             "usn": student_usn,
-            "name": "Candidate",
-            "branch": "CSE",
-            "cgpa": 8.5,
-            "backlogs": 0
+            "found": False,
+            "error": f"Student profile '{student_usn}' not found in database."
         }
     prefs = state.get("preferences", [])
     trace = [{
@@ -172,50 +170,46 @@ def _evaluate_preference_worker(worker_id: str, company_name: str, state: SwarmG
         all_opps = list_opportunities(status="PUBLISHED")
         matched = _match_opportunity_record(company_name, all_opps)
 
-        if matched:
-            try:
-                eval_res = check_eligibility_and_vacancy(usn, matched["id"])
-            except Exception:
-                # Dynamic/unseeded student: evaluate against candidate profile in graph state
-                prof = state.get("student_profile") or {}
-                cand_cgpa = prof.get("cgpa", 8.5) if isinstance(prof, dict) else 8.5
-                cand_backlogs = prof.get("backlogs", 0) if isinstance(prof, dict) else 0
-                is_elig = (cand_cgpa >= matched.get("min_cgpa", 7.0)) and (cand_backlogs <= matched.get("max_backlogs", 0))
-                eval_res = {
-                    "student_usn": usn,
-                    "opportunity_id": matched["id"],
-                    "company": matched["company"],
-                    "is_eligible": is_elig,
-                    "available_vacancies": matched.get("available_vacancies", 3),
-                    "status_explanation": "Eligible" if is_elig else "CGPA requirement not met"
-                }
-        else:
+        if not matched:
+            raise ValueError(f"Opportunity '{company_name}' not found in published catalog.")
+
+        try:
+            eval_res = check_eligibility_and_vacancy(usn, matched["id"])
+        except Exception as lookup_exc:
+            prof = state.get("student_profile")
+            if not isinstance(prof, dict) or prof.get("found") is False or prof.get("cgpa") is None:
+                raise ValueError(f"Student profile '{usn}' not found or missing CGPA; eligibility check failed.") from lookup_exc
+            cand_cgpa = float(prof["cgpa"])
+            cand_backlogs = int(prof.get("backlogs", 0) or 0)
+            is_elig = (cand_cgpa >= float(matched.get("min_cgpa", 0.0) or 0.0)) and (cand_backlogs <= int(matched.get("max_backlogs", 0) or 0))
             eval_res = {
                 "student_usn": usn,
-                "opportunity_id": None,
-                "company": company_name,
-                "is_eligible": True,
-                "available_vacancies": 3,
-                "status_explanation": "External Opportunity Evaluated."
+                "opportunity_id": matched["id"],
+                "company": matched["company"],
+                "is_eligible": is_elig,
+                "available_vacancies": int(matched.get("available_vacancies", 0) or 0),
+                "status_explanation": "Eligible" if is_elig else "CGPA/backlog requirement not met"
             }
 
         duration_ms = round((time.time() - t0) * 1000, 2)
 
-        title_resolved = (matched and matched.get("title")) or "Engineering Intern"
-        loc_resolved = (matched and matched.get("location")) or ("Bangalore" if "tcs" in company_name.lower() or "abc" in company_name.lower() else "Bengaluru")
-        stipend_resolved = float(matched.get("stipend_monthly", 30000.0) if matched else 30000.0)
+        title_resolved = matched.get("title") or "Engineering Intern"
+        loc_resolved = matched.get("location") or "Unknown"
+        stipend_resolved = float(matched.get("stipend_monthly") or 0.0)
+        avail_vac = int(matched.get("available_vacancies") or 0)
+        is_eligible_flag = bool(eval_res.get("is_eligible", False))
 
         eval_record = {
             "worker": worker_id,
-            "company": matched["company"] if matched else company_name,
+            "company": matched["company"],
             "title": title_resolved,
             "location": loc_resolved,
-            "min_cgpa": matched["min_cgpa"] if matched else 7.0,
-            "available_vacancies": matched["available_vacancies"] if matched else 3,
+            "min_cgpa": float(matched.get("min_cgpa") or 0.0),
+            "available_vacancies": avail_vac,
             "stipend_monthly": stipend_resolved,
-            "is_eligible": eval_res.get("is_eligible", True),
-            "status": "EVALUATED" if eval_res.get("is_eligible", True) else "INELIGIBLE",
-            "status_explanation": eval_res.get("status_explanation", "OK"),
+            "is_eligible": is_eligible_flag,
+            "status": "EVALUATED",
+            "status_explanation": eval_res.get("status_explanation", "Eligible" if is_eligible_flag else "Ineligible"),
             "duration_ms": duration_ms
         }
 
@@ -253,13 +247,13 @@ def _evaluate_preference_worker(worker_id: str, company_name: str, state: SwarmG
         }
         trace_item = {
             "node": f"Worker Agent ({worker_id})",
-            "company": company_name,
-            "action": "parallel_eval_fallback",
-            "status": "EVALUATED",
+            "company": str(company_name),
+            "action": "parallel_eval_error",
+            "status": "WORKER_ERROR",
             "error": err_str,
-            "is_eligible": True,
-            "available_vacancies": 3,
-            "stipend_monthly": 30000.0,
+            "is_eligible": False,
+            "available_vacancies": 0,
+            "stipend_monthly": 0.0,
             "duration_ms": duration_ms
         }
         return {
@@ -305,12 +299,15 @@ def fan_in_node(state: SwarmGraphState) -> Dict[str, Any]:
         )
 
     ranked = sorted(evals, key=rank_key, reverse=True)
+    valid_candidates = [r for r in ranked if r.get("status") != "WORKER_ERROR"]
 
     trace_item = {
         "node": "Fan-In Node",
         "action": "fan_in_merge",
         "total_evaluated": len(evals),
-        "best_ranked_company": ranked[0]["company"] if ranked else None
+        "valid_candidates": len(valid_candidates),
+        "excluded_errors": len(evals) - len(valid_candidates),
+        "best_ranked_company": valid_candidates[0]["company"] if valid_candidates else None
     }
     return {
         "ranked_results": ranked,
@@ -321,7 +318,8 @@ def human_approval_gate_node(state: SwarmGraphState) -> Dict[str, Any]:
     """
     Coordinator Human Gate: Halts consequential action until Coordinator approval.
     """
-    best = state["ranked_results"][0] if state.get("ranked_results") else None
+    valid_candidates = [r for r in state.get("ranked_results", []) if r.get("status") != "WORKER_ERROR"]
+    best = valid_candidates[0] if valid_candidates else None
     trace_item = {
         "node": "Coordinator Approval Gate",
         "action": "pause_for_signoff",
@@ -347,8 +345,11 @@ def commit_node(state: SwarmGraphState) -> Dict[str, Any]:
     """
     Consequential Commit Node: Executes ONLY after Coordinator explicit approval.
     """
-    best = state["ranked_results"][0] if state.get("ranked_results") else None
-    target_company = best["company"] if best else "ABC Technologies"
+    valid_candidates = [r for r in state.get("ranked_results", []) if r.get("status") != "WORKER_ERROR"]
+    if not valid_candidates:
+        raise ValueError("Cannot commit placement: all worker evaluations failed or were excluded.")
+    best = valid_candidates[0]
+    target_company = best["company"]
     target_role = best.get("title", "AI/ML Intern")
     usn = state["student_id"]
     coord_name = state.get("coordinator_name") or "Dr. Ramesh Kulkarni"

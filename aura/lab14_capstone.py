@@ -105,8 +105,8 @@ def capstone_mcp_grounding_node(state: CapstoneState) -> Dict[str, Any]:
     token = mcp_connector.issue_token(actor_id=state["actor_name"], role=state["actor_role"])
     try:
         profile = mcp_connector.read_student_profile(usn, token=token)
-    except Exception:
-        profile = {"usn": usn, "name": "Student", "cgpa": 8.5, "branch": "CSE"}
+    except Exception as exc:
+        profile = {"usn": usn, "found": False, "error": str(exc), "cgpa": None}
 
     # Grounding check
     grounding_result = run_lab9_deep_research(

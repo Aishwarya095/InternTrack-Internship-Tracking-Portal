@@ -152,8 +152,9 @@ class TestInternTrackSystem(unittest.TestCase):
 
     def test_10_lab5_mcp_connector(self):
         """Test Lab 5 Governed MCP Connector enforces token auth."""
-        # Valid token
-        res = mcp_connector.read_student_profile("1KG21CS045", "INTERNTRACK_GOVERNED_MCP_TOKEN_2026")
+        # Valid signed token
+        valid_token = mcp_connector.issue_token("SYSTEM_ADMIN", "COORDINATOR")
+        res = mcp_connector.read_student_profile("1KG21CS045", valid_token)
         self.assertEqual(res["usn"], "1KG21CS045")
 
         # Invalid token

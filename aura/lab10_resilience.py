@@ -682,12 +682,9 @@ def generate_candidate_evaluation_output(
     - 'COMPOUND_FAULTS': Multiple simultaneous failures (Marks 38, Credits 22, Sandbox False).
     - 'FATAL_UNRECOVERABLE': Injects irreparable cryptographic flaw that exhausts budget and escalates to Human Desk.
     """
-    student = get_student_profile(student_usn) or {
-        "usn": student_usn,
-        "name": "Student",
-        "branch": "CSE",
-        "cgpa": 8.5
-    }
+    student = get_student_profile(student_usn)
+    if not student:
+        raise ValueError(f"Student profile '{student_usn}' not found in database.")
 
     base = {
         "evaluation_id": f"EVAL-{uuid.uuid4().hex[:8].upper()}",

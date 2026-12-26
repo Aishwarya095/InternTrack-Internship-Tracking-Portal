@@ -4,6 +4,7 @@
 [![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![Multi-Agent Framework](https://img.shields.io/badge/Orchestration-LangGraph-purple.svg)](https://github.com/langchain-ai/langgraph)
 [![Master Verification](https://img.shields.io/badge/Master%20Verification-81%2F81%20PASS%20(100%25)-success.svg)](./run_master_verification_1_to_14.py)
+[![Pytest Suite](https://img.shields.io/badge/pytest-96%2F96%20PASS-success.svg)](./tests/)
 [![Governance](https://img.shields.io/badge/AI%20Governance-Human--in--the--Loop-orange.svg)](#-guiding-institutional-principle)
 [![Deployment](https://img.shields.io/badge/Deployment-Live%20on%20Render-emerald.svg)](https://interntrack-internship-tracking-portal.onrender.com)
 [![License](https://img.shields.io/badge/License-MIT-gray.svg)](./LICENSE)
@@ -21,6 +22,7 @@
 - [System Architecture & Workflow](#️-system-architecture--workflow)
 - [Key Platform Capabilities](#-key-platform-capabilities)
 - [Multi-Role User Experience (RBAC)](#-multi-role-user-experience-rbac)
+- [Measured Performance & Benchmarks](#-measured-performance--benchmarks)
 - [Master 14-Lab Implementation Matrix](#-master-14-lab-implementation-matrix)
 - [Database & Pre-Seeded Cohort State](#️-database--pre-seeded-cohort-state)
 - [Quick Start & Setup](#-quick-start--setup)
@@ -141,6 +143,24 @@ Pluggable domain evaluators produce checkable specifications and invariant check
 | **Coordinator** | `COORDINATOR` | Screen eligibility & LangGraph recommendations, approve/reject placements (mandatory reason on reject), review progress, record 100-point rubric evaluations (Mentor 40 + Presentation 30 + Report 30). |
 | **Head of Department** | `HOD` | Department oversight, cohort evaluation approval/sanctioning, inspect grade distributions (`S`–`F`), review `audit_logs`. |
 
+### Architecture & Security Design Notes
+* **HTTP Runtime:** Built on Python's standard-library `http.server` (`server.py`) for zero-framework prototype simplicity rather than Flask or FastAPI.
+* **Authentication & Secrets:** Passwords in SQLite (`users`) are hashed with salted PBKDF2-SHA256 via `werkzeug.security` (`core/auth.py`). External keys (`RAPIDAPI_KEY`) and MCP signing secrets (`INTERNTRACK_GOVERNED_MCP_TOKEN`) are loaded strictly from environment variables (with an ephemeral per-process `secrets.token_urlsafe(32)` fallback for local MCP testing and no hardcoded credentials).
+* **Fail-Closed Worker Isolation:** If a Lab 8 swarm worker encounters a missing student profile or unresolved opportunity, it marks `status: "WORKER_ERROR"` with `is_eligible: False`, `available_vacancies: 0`, and `stipend_monthly: 0.0`, excluding the failed branch from recommendations and commits.
+
+---
+
+## 📈 Measured Performance & Benchmarks
+
+Observed on local Windows / Python 3.14 against the seeded 55-opportunity SQLite catalog:
+
+* **Lab 8 Parallel Swarm (`run_lab8_langgraph`):** Evaluated **4 company preferences in parallel in `105.36 ms`** end-to-end (individual worker latencies: `21.73 ms`, `32.79 ms`, `21.91 ms`, `42.21 ms` — sum `118.64 ms`).
+* **Resume / Skills Auto-Matcher (`match_resume_to_opportunities` across 55 opportunities):**
+  * *AI/ML Profile (CGPA 8.8):* **`10.79 ms`** → Top Match: **Tata Consultancy Services (TCS)** (`99.0%`, `EXCELLENT MATCH`)
+  * *Full-Stack Profile (CGPA 7.5):* **`7.71 ms`** → Top Match: **PQR Solutions** (`99.0%`, `EXCELLENT MATCH`)
+  * *Cloud/DevOps Profile (CGPA 7.9):* **`6.86 ms`** → Top Match: **GlobalTech Systems** (`99.0%`, `EXCELLENT MATCH`)
+* **Clean-Clone Full Verification:** **`96 / 96` tests passing** via `python -m pytest -q` (and **`81 / 81` tests** in `run_master_verification_1_to_14.py`).
+
 ---
 
 ## 📊 Master 14-Lab Implementation Matrix
@@ -215,20 +235,17 @@ python server.py
 
 ## 🧪 Running Automated Tests & Verification Scripts
 
-### 1. Offline Unit Tests (No Server Required)
+### 1. Run Full Suite from a Clean Clone (`pytest`)
+No manual database setup or separate server startup is needed. `tests/conftest.py` automatically initializes/seeds SQLite and starts an in-process test server on port `8000` when needed:
 ```bash
-python -m unittest tests/test_acceptance.py
-python -m unittest tests/test_resume_matcher.py
+python -m pytest -q
 ```
+Runs **96 tests** covering Labs 1–14, Resume / Skills Auto-Matcher, Lab 3 API contracts, and security/fail-closed regression checks.
 
-### 2. Full 14-Lab Master Verification Suite (81 Tests)
-Start the server in Terminal 1 (`python server.py`), then run in Terminal 2:
+### 2. Master 14-Lab Runner (81 Tests)
+With `python server.py` running in Terminal 1, run in Terminal 2:
 ```bash
-# Master runner (Labs 1-14: 81 tests)
 python run_master_verification_1_to_14.py
-
-# Additional Resume Matcher & Lab 3 API acceptance suites
-python -m unittest tests/test_resume_matcher.py tests/test_lab3_acceptance_all.py
 ```
 
 ### 3. Walkthrough & Standalone Verification Scripts (`scripts/`)
@@ -299,9 +316,9 @@ InternTrack-Internship-Tracking-Portal/
 ├── database/                                 # SQLite Storage & Seed Layer
 │   ├── db.py                                 # Connection pooling (WAL mode) & query helpers
 │   ├── schema.sql                            # Relational schema with FK & check constraints
-│   ├── seed_data.py                          # Cohort seeder (65 students, submissions, rubrics)
-│   ├── seed_opportunities.py                 # Initial 55-opportunity catalog (benchmarks + MNCs)
-│   └── interntrack.db                        # Pre-seeded SQLite database
+│   ├── seed_data.py                          # Cohort seeder (65 students, hashed users, rubrics)
+│   └── seed_opportunities.py                 # Initial 55-opportunity catalog (benchmarks + MNCs)
+│   # Note: database/interntrack.db is .gitignored and auto-generated on startup/seeding
 ├── scripts/                                  # Walkthrough & Manual Verification Utilities
 │   ├── explain_labs_1_to_8.py                # Interactive console walkthrough for Labs 1–8
 │   └── verify_*.py                           # Standalone end-to-end verification scripts
@@ -315,7 +332,8 @@ InternTrack-Internship-Tracking-Portal/
 │       ├── resume_builder.js                 # AI Resume & CV Builder (SQLite lookup + ATS)
 │       ├── resume_matcher.js                 # Resume / Skills Auto-Matcher controller
 │       └── workflow.js                       # Submissions, reviews, tracking & evaluation views
-├── tests/                                    # Automated Unittest Suites
+├── tests/                                    # Automated Pytest & Unittest Suites (96 tests)
+│   ├── conftest.py                           # Session DB seeder & in-process HTTP test fixture
 │   ├── test_acceptance.py                    # Core rules & Labs 1–7 acceptance suite (13 tests)
 │   ├── test_lab3_acceptance_all.py           # Lab 3 all-skills API acceptance tests (7 tests)
 │   ├── test_lab8_complete_suite.py           # Lab 8 parallel swarm & gate tests (13 tests)
@@ -325,7 +343,8 @@ InternTrack-Internship-Tracking-Portal/
 │   ├── test_lab12_governance.py              # Lab 12 governance & rollback tests (9 tests)
 │   ├── test_lab13_discipline_specialists.py  # Lab 13 domain specialist tests (9 tests)
 │   ├── test_lab14_capstone.py                # Lab 14 integrated capstone tests (10 tests)
-│   └── test_resume_matcher.py                # Resume / Skills Auto-Matcher unit tests (4 tests)
+│   ├── test_resume_matcher.py                # Resume / Skills Auto-Matcher unit tests (4 tests)
+│   └── test_security_and_fallbacks.py        # Security, hashed auth & fail-closed checks (4 tests)
 ├── workflows/                                # Domain Business Workflows
 │   ├── evaluation.py                         # 100-point rubric & 12-credit grading logic
 │   ├── opportunities.py                      # Opportunity catalog & atomic vacancy decrements
@@ -337,6 +356,7 @@ InternTrack-Internship-Tracking-Portal/
 ├── .gitignore                                # Git ignore rules
 ├── config.py                                 # Ports, DB paths, tokens & status constants
 ├── LICENSE                                   # MIT License
+├── pytest.ini                                # Pytest discovery & pythonpath configuration
 ├── README.md                                 # Project documentation
 ├── requirements.txt                          # Python package dependencies
 ├── run_master_verification_1_to_14.py        # Unified 14-lab master test runner (81 tests)
