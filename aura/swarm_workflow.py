@@ -15,7 +15,7 @@ import uuid
 import operator
 from typing import TypedDict, List, Dict, Any, Annotated, Optional
 from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import MemorySaver
+from aura.sqlite_checkpointer import SqliteSaver, PersistentRunStore
 from workflows.students import get_student_profile
 from workflows.opportunities import list_opportunities, check_eligibility_and_vacancy
 from workflows.submissions import coordinator_review_submission, create_submission, get_submission_by_id
@@ -411,8 +411,8 @@ def commit_node(state: SwarmGraphState) -> Dict[str, Any]:
 
 # ---- Build & Compile the LangGraph Swarm Graph with Checkpointer & Interrupt ----
 
-lab8_checkpointer = MemorySaver()
-lab8_active_runs: Dict[str, Dict[str, Any]] = {}
+lab8_checkpointer = SqliteSaver()
+lab8_active_runs: Dict[str, Dict[str, Any]] = PersistentRunStore("lab8")
 
 def build_lab8_swarm_graph(checkpointer=None):
     builder = StateGraph(SwarmGraphState)
@@ -539,6 +539,9 @@ def run_lab8_langgraph(student_usn="1KG21CS045", preferences=None, run_id=None, 
         "execution_trace": final_output["execution_trace"]
     }
 
+    worker_errors = [r for r in final_output["ranked_results"] if r.get("status") == "WORKER_ERROR"]
+    eligible_ranked = [r for r in final_output["ranked_results"] if r.get("status") != "WORKER_ERROR"]
+
     return {
         "lab": "Lab 8: LangGraph Parallel Swarm",
         "orchestration_engine": "LangGraph (langgraph.graph.StateGraph with Fan-Out / Fan-In Reducers)",
@@ -550,6 +553,8 @@ def run_lab8_langgraph(student_usn="1KG21CS045", preferences=None, run_id=None, 
         "preferences_evaluated": prefs,
         "evaluations_count": len(final_output["evaluations"]),
         "ranked_results": final_output["ranked_results"],
+        "eligible_ranked": eligible_ranked,
+        "worker_errors": worker_errors,
         "execution_trace": final_output["execution_trace"],
         "approval_status": status_str,
         "duration_ms": elapsed_ms,
@@ -584,6 +589,7 @@ def approve_lab8_langgraph(run_id: str, coordinator_name: str = "Dr. Ramesh Kulk
     run["status"] = "COMPLETED"
     run["execution_trace"] = final_output["execution_trace"]
     run["coordinator_signoff"] = coordinator_name
+    lab8_active_runs.save(run_id, run)
 
     return {
         "status": "HUMAN_APPROVAL_GRANTED",
@@ -654,6 +660,7 @@ def reject_lab8_langgraph(run_id: str, coordinator_name: str = "Dr. Ramesh Kulka
     run["status"] = "REJECTED_BY_COORDINATOR"
     run["rejection_reason"] = reason_clean
     run["coordinator_signoff"] = coordinator_name
+    lab8_active_runs.save(run_id, run)
 
     final_state = lab8_compiled_swarm.get_state(config)
 

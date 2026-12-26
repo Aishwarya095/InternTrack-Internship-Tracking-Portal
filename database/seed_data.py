@@ -50,7 +50,7 @@ def seed():
     # 2. Real-World Engineering Batch (KLE Tech / Hubballi Style Real Students)
     additional_students_data = [
         # USN, Name, Branch, CGPA, Backlogs, Placed Company, Package
-        ("01FE21BCS001", "Aishwarya Patil", "CSE", 9.4, 0, "Microsoft India", "Offered 24 LPA Full-Time with Summer Internship"),
+        ("01FE21BCS001", "Aarav Deshmukh", "CSE", 9.4, 0, "Microsoft India", "Offered 24 LPA Full-Time with Summer Internship"),
         ("01FE21BCS002", "Abhishek Kulkarni", "CSE", 8.9, 0, "Robert Bosch", "Offered 9.5 LPA R&D Systems Engineer"),
         ("01FE21BCS003", "Pooja Hegde", "ISE", 8.7, 0, "Infosys Limited", "Offered 6.5 LPA InStep Digital Specialist"),
         ("01FE21BCS004", "Mohammed Farhan", "CSE", 8.4, 0, "Amazon Web Services (AWS)", "Offered 18 LPA Cloud Associate"),

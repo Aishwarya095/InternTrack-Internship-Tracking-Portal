@@ -15,7 +15,7 @@ import json
 import urllib.request
 import urllib.error
 
-from aura.lab13_specialists import (
+from aura.domain_specialists import (
     registry,
     GenerationAgent,
     run_lab13_discipline_specialists

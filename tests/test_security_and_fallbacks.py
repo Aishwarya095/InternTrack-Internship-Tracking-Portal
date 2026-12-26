@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 from core.auth import authenticate_user, hash_password
 from database.db import execute, query_one
-from aura.lab8_langgraph import _evaluate_preference_worker, run_lab8_langgraph
+from aura.swarm_workflow import _evaluate_preference_worker, run_lab8_langgraph
 
 
 class TestSecurityAndFallbacks(unittest.TestCase):

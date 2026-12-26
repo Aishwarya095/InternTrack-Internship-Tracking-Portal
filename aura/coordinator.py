@@ -3,14 +3,14 @@ INTERNTRACK — Central AURA Coordinator Orchestrator
 Coordinates Labs 1-8 capabilities, chat interface, and LangGraph pipelines.
 """
 
-from aura.lab1_planner import Lab1PlannerAgent
-from aura.lab2_tools import Lab2ToolUsingAgent
-from aura.lab3_skills import InternshipPlanSkill, ApplicationValidatorSkill, OpportunityMatchingSkill, DocumentFormatterSkill, PlanInputSchema
-from aura.lab4_memory import SessionState, MemoryRetrievalEngine
-from aura.lab5_connector import mcp_connector
-from aura.lab6_runtime import ControlledAgentRuntime
-from aura.lab7_langgraph import run_lab7_langgraph
-from aura.lab8_langgraph import run_lab8_langgraph
+from aura.planner_agent import Lab1PlannerAgent
+from aura.tool_agent import Lab2ToolUsingAgent
+from aura.skills_registry import InternshipPlanSkill, ApplicationValidatorSkill, OpportunityMatchingSkill, DocumentFormatterSkill, PlanInputSchema
+from aura.memory_store import SessionState, MemoryRetrievalEngine
+from aura.mcp_connector import mcp_connector
+from aura.controlled_runtime import ControlledAgentRuntime
+from aura.workflow_graph import run_lab7_langgraph
+from aura.swarm_workflow import run_lab8_langgraph
 from workflows.students import get_student_profile
 from workflows.opportunities import list_opportunities
 

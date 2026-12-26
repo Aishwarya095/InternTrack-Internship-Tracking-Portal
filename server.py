@@ -26,21 +26,21 @@ from workflows.tracking import get_internships, submit_progress_report, get_prog
 from workflows.evaluation import record_evaluation, finalize_evaluation, get_all_evaluations
 from workflows.resume_matcher import match_resume_to_opportunities
 from aura.coordinator import handle_aura_chat, planner_agent, tool_agent, runtime_engine
-from aura.lab3_skills import (
+from aura.skills_registry import (
     InternshipPlanSkill, ApplicationValidatorSkill, OpportunityMatchingSkill, DocumentFormatterSkill,
     InternshipPlanInput, ApplicationValidationInput, OpportunityMatchingInput, DocumentFormatterInput,
     PlanInputSchema
 )
-from aura.lab4_memory import SessionState, MemoryRetrievalEngine
-from aura.lab5_connector import mcp_connector
-from aura.lab7_langgraph import run_lab7_langgraph, approve_lab7_langgraph, reject_lab7_langgraph, lab7_active_runs
-from aura.lab8_langgraph import run_lab8_langgraph, approve_lab8_langgraph, reject_lab8_langgraph, lab8_active_runs
-from aura.lab9_grounding import run_lab9_deep_research
-from aura.lab10_resilience import run_lab10_ops_resilience
-from aura.lab11_sdlc_factory import run_lab11_sdlc_factory
-from aura.lab12_governance import run_lab12_governance_pipeline
-from aura.lab13_specialists import run_lab13_discipline_specialists
-from aura.lab14_capstone import run_lab14_capstone
+from aura.memory_store import SessionState, MemoryRetrievalEngine
+from aura.mcp_connector import mcp_connector
+from aura.workflow_graph import run_lab7_langgraph, approve_lab7_langgraph, reject_lab7_langgraph, lab7_active_runs
+from aura.swarm_workflow import run_lab8_langgraph, approve_lab8_langgraph, reject_lab8_langgraph, lab8_active_runs
+from aura.grounding_agent import run_lab9_deep_research
+from aura.resilience_engine import run_lab10_ops_resilience
+from aura.sdlc_factory import run_lab11_sdlc_factory
+from aura.governance import run_lab12_governance_pipeline
+from aura.domain_specialists import run_lab13_discipline_specialists
+from aura.capstone_orchestrator import run_lab14_capstone
 
 class InternTrackApiHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -364,7 +364,7 @@ class InternTrackApiHandler(http.server.SimpleHTTPRequestHandler):
                 # Retrieve candidate profile dynamically to support reusability across any student
                 prof = get_student_profile(usn)
                 if not prof:
-                    from aura.lab4_memory import get_or_create_session
+                    from aura.memory_store import get_or_create_session
                     sess = get_or_create_session(usn)
                     answers = sess.student_answers if sess else {}
                     candidate_name = body.get("name") or answers.get("name") or "Student"

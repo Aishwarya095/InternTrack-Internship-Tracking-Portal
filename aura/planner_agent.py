@@ -11,7 +11,7 @@ Cross-Lab Memory: Automatically updates Lab 4 SessionState and HistoryArchive fo
 
 import json
 from datetime import datetime
-from aura.lab4_memory import get_or_create_session, persist_session_state, append_history_archive
+from aura.memory_store import get_or_create_session, persist_session_state, append_history_archive
 from database.db import execute, query_one
 from workflows.students import upsert_student_profile
 

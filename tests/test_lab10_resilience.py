@@ -15,7 +15,7 @@ import json
 import urllib.request
 import urllib.error
 
-from aura.lab10_resilience import (
+from aura.resilience_engine import (
     OPS_RESILIENCE_RUBRIC,
     validate_pipeline_output,
     diagnose_failures,

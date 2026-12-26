@@ -17,7 +17,7 @@ import json
 import urllib.request
 import urllib.error
 
-from aura.lab12_governance import (
+from aura.governance import (
     ROLE_PERMISSIONS,
     init_governance_tables,
     mask_confidential_content,

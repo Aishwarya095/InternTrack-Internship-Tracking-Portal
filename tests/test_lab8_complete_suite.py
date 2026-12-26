@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database.db import init_db, query_one
 from database.seed_data import seed
-from aura.lab8_langgraph import (
+from aura.swarm_workflow import (
     lab8_compiled_swarm,
     _evaluate_preference_worker,
     resolve_student_preferences,

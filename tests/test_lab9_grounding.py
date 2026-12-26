@@ -11,7 +11,7 @@ Verifies:
 import unittest
 import json
 import urllib.request
-from aura.lab9_grounding import (
+from aura.grounding_agent import (
     FACULTY_RUBRIC,
     FACULTY_BENCHMARK_TEST_CASES,
     CandidateUnit,

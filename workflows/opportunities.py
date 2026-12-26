@@ -5,7 +5,7 @@ Handles opportunity creation, eligibility rules, and strict dynamic vacancy decr
 
 import uuid
 from datetime import datetime
-from database.db import query_one, query_all, execute
+from database.db import query_one, query_all, execute, get_connection
 from core.audit import log_event
 from workflows.students import get_student_profile
 
@@ -113,26 +113,32 @@ def check_eligibility_and_vacancy(student_usn, opp_id):
     }
 
 def decrement_vacancy(opp_id):
-    """Atomically decrements available vacancies and closes opportunity if 0."""
-    opp = get_opportunity(opp_id)
-    if not opp:
-        raise ValueError("Opportunity not found.")
-    if opp["available_vacancies"] <= 0:
-        raise ValueError("Cannot decrement vacancy: Opportunity is already FULL.")
-
-    new_avail = opp["available_vacancies"] - 1
-    new_filled = opp["filled_vacancies"] + 1
-    new_status = "CLOSED" if new_avail == 0 else opp["status"]
+    """Atomically decrements available vacancies in a single conditional UPDATE and closes if 0."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE opportunities
+            SET available_vacancies = available_vacancies - 1,
+                filled_vacancies = filled_vacancies + 1,
+                status = CASE WHEN available_vacancies - 1 = 0 THEN 'CLOSED' ELSE status END,
+                updated_at = ?
+            WHERE id = ? AND available_vacancies > 0
+            """,
+            (now, opp_id),
+        )
+        updated_rows = cursor.rowcount
+        conn.commit()
+    finally:
+        conn.close()
 
-    execute("""
-    UPDATE opportunities SET
-        available_vacancies = ?,
-        filled_vacancies = ?,
-        status = ?,
-        updated_at = ?
-    WHERE id = ?
-    """, (new_avail, new_filled, new_status, now, opp_id))
+    if updated_rows == 0:
+        opp = get_opportunity(opp_id)
+        if not opp:
+            raise ValueError("Opportunity not found.")
+        raise ValueError("Cannot decrement vacancy: Opportunity is already FULL.")
 
     return get_opportunity(opp_id)
 

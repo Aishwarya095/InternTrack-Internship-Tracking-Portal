@@ -17,7 +17,7 @@ from workflows.opportunities import get_opportunity, list_opportunities, check_e
 from workflows.submissions import get_submission_by_id, get_submissions_by_student
 from workflows.tracking import get_internships, get_progress_reports
 
-from aura.lab4_memory import get_or_create_session
+from aura.memory_store import get_or_create_session
 
 # ---- Tool Definitions ----
 

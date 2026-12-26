@@ -16,7 +16,7 @@ import json
 import urllib.request
 import urllib.error
 
-from aura.lab11_sdlc_factory import (
+from aura.sdlc_factory import (
     DEFAULT_SDLC_SPECS,
     lock_plan_spec,
     build_lab_submission_artifact,

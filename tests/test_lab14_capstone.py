@@ -20,7 +20,7 @@ import json
 import urllib.request
 import urllib.error
 
-from aura.lab14_capstone import (
+from aura.capstone_orchestrator import (
     deploy,
     run_lab14_capstone,
     capstone_deployed_system,

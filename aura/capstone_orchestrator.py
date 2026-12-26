@@ -34,18 +34,18 @@ from typing import Dict, List, Any, Optional, TypedDict, Tuple
 # Reusing contracts from prior labs
 from database.db import query_one, query_all, execute
 from core.audit import log_event, get_audit_trail
-from aura.lab5_connector import MCPConnectorServer, mcp_connector
-from aura.lab6_runtime import ControlledAgentRuntime, RuntimeExecutionState
-from aura.lab9_grounding import run_lab9_deep_research
-from aura.lab10_resilience import validate_pipeline_output, diagnose_failures, regenerate_offending_parts, ValidationReport
-from aura.lab11_sdlc_factory import (
+from aura.mcp_connector import MCPConnectorServer, mcp_connector
+from aura.controlled_runtime import ControlledAgentRuntime, RuntimeExecutionState
+from aura.grounding_agent import run_lab9_deep_research
+from aura.resilience_engine import validate_pipeline_output, diagnose_failures, regenerate_offending_parts, ValidationReport
+from aura.sdlc_factory import (
     DEFAULT_SDLC_SPECS,
     lock_plan_spec,
     run_acceptance_suite,
     require_all_pass_gate,
     AcceptanceReport
 )
-from aura.lab12_governance import (
+from aura.governance import (
     init_governance_tables,
     mask_confidential_content,
     publish_release,
@@ -53,7 +53,7 @@ from aura.lab12_governance import (
     rollback_to_version,
     get_release_history
 )
-from aura.lab13_specialists import (
+from aura.domain_specialists import (
     registry,
     GenerationAgent,
     BaseDomainSpecialist,

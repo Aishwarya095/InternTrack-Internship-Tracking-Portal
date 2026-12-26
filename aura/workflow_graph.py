@@ -14,7 +14,7 @@ import time
 import uuid
 from typing import TypedDict, List, Dict, Any, Optional
 from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import MemorySaver
+from aura.sqlite_checkpointer import SqliteSaver, PersistentRunStore
 from workflows.students import get_student_profile
 from workflows.opportunities import list_opportunities, check_eligibility_and_vacancy
 from workflows.submissions import coordinator_review_submission, create_submission, get_submission_by_id
@@ -278,8 +278,8 @@ def validation_condition(state: InternshipGraphState) -> str:
 
 # ---- Build & Compile the LangGraph StateGraph with Checkpointer & Interrupt ----
 
-lab7_checkpointer = MemorySaver()
-lab7_active_runs: Dict[str, Dict[str, Any]] = {}
+lab7_checkpointer = SqliteSaver()
+lab7_active_runs: Dict[str, Dict[str, Any]] = PersistentRunStore("lab7")
 
 def build_lab7_graph(checkpointer=None):
     workflow = StateGraph(InternshipGraphState)
@@ -463,6 +463,7 @@ def approve_lab7_langgraph(run_id: str, coordinator_name: str = "Dr. Ramesh Kulk
     run["status"] = "COMPLETED"
     run["execution_path"] = final_output["execution_path"]
     run["coordinator_signoff"] = coordinator_name
+    lab7_active_runs.save(run_id, run)
 
     return {
         "status": "HUMAN_APPROVAL_GRANTED",
@@ -534,6 +535,7 @@ def reject_lab7_langgraph(run_id: str, coordinator_name: str = "Dr. Ramesh Kulka
     run["status"] = "REJECTED_BY_COORDINATOR"
     run["rejection_reason"] = reason_clean
     run["coordinator_signoff"] = coordinator_name
+    lab7_active_runs.save(run_id, run)
 
     final_state = lab7_compiled_graph.get_state(config)
 
