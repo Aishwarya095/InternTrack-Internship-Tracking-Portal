@@ -1104,7 +1104,7 @@ def run_server():
     init_db()
     seed()
     server_address = (HOST, PORT)
-    httpd = http.server.HTTPServer(server_address, InternTrackApiHandler)
+    httpd = http.server.ThreadingHTTPServer(server_address, InternTrackApiHandler)
     print(f"============================================================")
     print(f" INTERNTRACK — AURA-Powered Internship Portal Running!")
     print(f" Web UI:  http://localhost:{PORT}/")

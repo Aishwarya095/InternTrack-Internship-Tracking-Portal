@@ -16,6 +16,7 @@ import operator
 from typing import TypedDict, List, Dict, Any, Annotated, Optional
 from langgraph.graph import StateGraph, START, END
 from aura.sqlite_checkpointer import SqliteSaver, PersistentRunStore
+from aura.llm_explainer import explain_swarm_outcome
 from workflows.students import get_student_profile
 from workflows.opportunities import list_opportunities, check_eligibility_and_vacancy
 from workflows.submissions import coordinator_review_submission, create_submission, get_submission_by_id
@@ -36,6 +37,8 @@ class SwarmGraphState(TypedDict):
     coordinator_name: Optional[str]
     rejection_reason: Optional[str]
     consequential_result: Optional[Dict[str, Any]]
+    eligibility_summary: Optional[str]
+    explanation_source: Optional[str]
 
 # ---- Preference Resolution Helper ----
 
@@ -458,6 +461,24 @@ def commit_node(state: SwarmGraphState) -> Dict[str, Any]:
         "execution_trace": [trace_item]
     }
 
+
+def explain_node(state: SwarmGraphState) -> Dict[str, Any]:
+    """Optional LLM explanation node with transparent deterministic fallback."""
+    ranked = state.get("ranked_results", [])
+    worker_errors = [r for r in state.get("evaluations", []) if r.get("status") == "WORKER_ERROR"]
+    res = explain_swarm_outcome(state["student_id"], ranked, worker_errors)
+    trace_item = {
+        "node": "Explanation Node",
+        "action": "synthesize_rationale",
+        "explanation_source": res["source"],
+        "summary": res["summary"],
+    }
+    return {
+        "eligibility_summary": res["summary"],
+        "explanation_source": res["source"],
+        "execution_trace": [trace_item],
+    }
+
 # ---- Build & Compile the LangGraph Swarm Graph with Checkpointer & Interrupt ----
 
 lab8_checkpointer = SqliteSaver()
@@ -473,6 +494,7 @@ def build_lab8_swarm_graph(checkpointer=None):
     builder.add_node("worker_3", worker_3_agent)
     builder.add_node("worker_4", worker_4_agent)
     builder.add_node("fan_in", fan_in_node)
+    builder.add_node("explain", explain_node)
     builder.add_node("human_gate", human_approval_gate_node)
     builder.add_node("commit", commit_node)
 
@@ -491,8 +513,9 @@ def build_lab8_swarm_graph(checkpointer=None):
     builder.add_edge("worker_3", "fan_in")
     builder.add_edge("worker_4", "fan_in")
 
-    # Edge from fan_in to human_gate, then commit, then END
-    builder.add_edge("fan_in", "human_gate")
+    # Edge from fan_in to optional explain node, human_gate, commit, END
+    builder.add_edge("fan_in", "explain")
+    builder.add_edge("explain", "human_gate")
     builder.add_edge("human_gate", "commit")
     builder.add_edge("commit", END)
 
@@ -612,6 +635,8 @@ def run_lab8_langgraph(student_usn="1KG21CS045", preferences=None, run_id=None, 
         "eligible_ranked": eligible_ranked,
         "worker_errors": worker_errors,
         "coordinator_notice": coordinator_notice,
+        "eligibility_summary": final_output.get("eligibility_summary"),
+        "explanation_source": final_output.get("explanation_source"),
         "execution_trace": final_output["execution_trace"],
         "approval_status": status_str,
         "duration_ms": elapsed_ms,

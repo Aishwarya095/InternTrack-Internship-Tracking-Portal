@@ -3,13 +3,15 @@
 
 [![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![Workflow Engine](https://img.shields.io/badge/Orchestration-LangGraph-purple.svg)](https://github.com/langchain-ai/langgraph)
-[![Pytest Suite](https://img.shields.io/badge/pytest-104%2F104%20PASS-success.svg)](./tests/)
+[![Pytest Suite](https://img.shields.io/badge/pytest-105%2F105%20PASS-success.svg)](./tests/)
 [![Governance](https://img.shields.io/badge/Workflow%20Governance-Human--in--the--Loop-orange.svg)](#-guiding-institutional-principle)
 [![Deployment](https://img.shields.io/badge/Deployment-Live%20on%20Render-emerald.svg)](https://interntrack-internship-tracking-portal.onrender.com)
 [![License](https://img.shields.io/badge/License-MIT-gray.svg)](./LICENSE)
 
 > **Live Cloud Instance:** [https://interntrack-internship-tracking-portal.onrender.com](https://interntrack-internship-tracking-portal.onrender.com)  
 > **Domain:** 8th-Semester Industry Internship Governance (AICTE / NEP 2020 — 12 Academic Credits)
+
+![InternTrack Portal — Live UI Preview](./docs/screenshots/resume_builder_demo.jpg)
 
 ---
 
@@ -60,9 +62,9 @@ Under university academic statutes, automated workers cannot execute consequenti
 ### Parallel Swarm Execution Path
 ```text
 START ──▶ split ──┬──▶ Worker 1 (Preference 1) ──┐
-                  ├──▶ Worker 2 (Preference 2) ──┼──▶ fan_in ──▶ human_gate (PAUSE) ──▶ commit ──▶ END
-                  ├──▶ Worker 3 (Preference 3) ──┤                  │
-                  └──▶ Worker 4 (Preference 4) ──┘          (SqliteSaver DB)
+                  ├──▶ Worker 2 (Preference 2) ──┼──▶ fan_in ──▶ explain ──▶ human_gate (PAUSE) ──▶ commit ──▶ END
+                  ├──▶ Worker 3 (Preference 3) ──┤              (Optional LLM)    (SqliteSaver DB)
+                  └──▶ Worker 4 (Preference 4) ──┘
 ```
 
 ### End-to-End Platform Workflow
@@ -115,6 +117,7 @@ flowchart TD
 ### 3. 🤖 LangGraph Parallel Multi-Agent Workflow (`aura/swarm_workflow.py`, `aura/sqlite_checkpointer.py`)
 * **4-Worker Fan-Out / Fan-In:** Evaluates up to 4 company preferences concurrently against live SQLite CGPA, backlog, branch, and vacancy rules.
 * **Persistent SQLite Checkpointing (`SqliteSaver`):** Stores graph checkpoints and paused run metadata in SQLite so pending Coordinator approvals survive server restarts.
+* **Optional LLM Explanation Node (`aura/llm_explainer.py`):** Synthesizes coordinator-ready eligibility and ranking rationales via Gemini (`GEMINI_API_KEY`) or OpenAI (`OPENAI_API_KEY`) when configured, with a transparent `RULE_BASED_FALLBACK` when offline/unset.
 * **Atomic Vacancy Decrement (`workflows/opportunities.py`):** Updates vacancies using a single conditional `UPDATE opportunities SET available_vacancies = available_vacancies - 1 ... WHERE id = ? AND available_vacancies > 0` checked via `rowcount`.
 
 ### 4. 🎯 5 Engineering Discipline Evaluators (`aura/domain_specialists.py`)
@@ -145,7 +148,7 @@ Pluggable domain evaluators validate checkable specifications and invariant chec
 | **Head of Department** | `HOD` | Department oversight, cohort evaluation sanctioning, inspect grade distributions (`S`–`F`), review `audit_logs`. |
 
 ### Architecture & Security Design Notes
-* **HTTP Runtime:** Uses Python's standard-library `http.server` (`server.py`) for zero-framework prototype simplicity rather than Flask or FastAPI.
+* **HTTP Runtime:** Uses Python's standard-library `http.server.ThreadingHTTPServer` (`server.py`) for zero-framework concurrency rather than Flask or FastAPI.
 * **Password Hashing:** User credentials in SQLite (`users`) are hashed with salted PBKDF2-SHA256 via `werkzeug.security` (`core/auth.py`).
 * **Environment-Only Secrets:** `RAPIDAPI_KEY` and `INTERNTRACK_GOVERNED_MCP_TOKEN` have no hardcoded secrets in source control (`config.py`); when `INTERNTRACK_GOVERNED_MCP_TOKEN` is unset locally, an ephemeral per-process `secrets.token_urlsafe(32)` key is generated for MCP token signing.
 * **Fail-Closed Execution:** Unresolved opportunities and missing student profiles return `WORKER_ERROR` (`is_eligible: False`, `0` vacancies), surface in `worker_errors` for Coordinator review, and are excluded from placement commits.
@@ -161,7 +164,7 @@ Observed on local Windows / Python 3.14 against the seeded 55-opportunity SQLite
   * *AI/ML Profile (CGPA 8.8):* **`10.79 ms`** → Top Match: **Tata Consultancy Services (TCS)** (`99.0%`, `EXCELLENT MATCH`)
   * *Full-Stack Profile (CGPA 7.5):* **`7.71 ms`** → Top Match: **PQR Solutions** (`99.0%`, `EXCELLENT MATCH`)
   * *Cloud/DevOps Profile (CGPA 7.9):* **`6.86 ms`** → Top Match: **GlobalTech Systems** (`99.0%`, `EXCELLENT MATCH`)
-* **Clean-Clone Test Suite:** **`104 / 104` tests passing** via `python -m pytest -q` from a freshly wiped database (including concurrent vacancy decrement, concurrent coordinator approval, worker retry exhaustion, TF-IDF matching, and cross-restart `SqliteSaver` recovery tests).
+* **Clean-Clone Test Suite:** **`105 / 105` tests passing** via `python -m pytest -q` from a freshly wiped database (including concurrent vacancy decrement, concurrent coordinator approval, worker retry exhaustion, TF-IDF matching, optional LLM explainer fallback/mock checks, and cross-restart `SqliteSaver` recovery tests).
 
 ---
 
@@ -183,6 +186,7 @@ Observed on local Windows / Python 3.14 against the seeded 55-opportunity SQLite
 | **12** | Confidentiality Masking & Rollback | `aura/governance.py` | `tests/test_lab12_governance.py` |
 | **13** | 5 Engineering Discipline Evaluators | `aura/domain_specialists.py` | `tests/test_lab13_discipline_specialists.py` |
 | **14** | Integrated Lifecycle Orchestrator | `aura/capstone_orchestrator.py` | `tests/test_lab14_capstone.py` |
+| **—** | Optional LLM Eligibility Explainer | `aura/llm_explainer.py` | `tests/test_core_flow_concurrency.py` |
 | **—** | Persistent SQLite Checkpointer | `aura/sqlite_checkpointer.py` | `tests/test_core_flow_concurrency.py` |
 
 ---
@@ -238,7 +242,7 @@ No manual database seeding or separate server startup is required. `tests/confte
 ```bash
 python -m pytest -q
 ```
-Runs **104 tests** across:
+Runs **105 tests** across:
 - Workflow engine, concurrency race safety (8 threads on 2 seats & concurrent approvals), worker retries, and `SqliteSaver` persistence (`tests/test_core_flow_concurrency.py`)
 - Auth hashing, environment secret checks, and fail-closed workers (`tests/test_security_and_fallbacks.py`)
 - Rule-based + TF-IDF Resume Matcher & skill contracts (`tests/test_resume_matcher.py`, `tests/test_lab3_acceptance_all.py`)
@@ -289,6 +293,7 @@ InternTrack-Internship-Tracking-Portal/
 │   ├── external_research.py                  # Live Remotive / Arbeitnow / RapidAPI job sync
 │   ├── governance.py                         # Confidentiality masking & version rollback
 │   ├── grounding_agent.py                    # Grounded evidence table verification
+│   ├── llm_explainer.py                      # Optional Gemini/OpenAI explainer with deterministic fallback
 │   ├── mcp_connector.py                      # HMAC Bearer connector & role authorization
 │   ├── memory_store.py                       # Session working memory & SQLite episodic store
 │   ├── planner_agent.py                      # Clarify–Plan–Revise goal workflow
@@ -309,6 +314,9 @@ InternTrack-Internship-Tracking-Portal/
 │   ├── seed_data.py                          # Cohort seeder (65 synthetic students, hashed users)
 │   └── seed_opportunities.py                 # Initial 55-opportunity catalog
 │   # database/interntrack.db is .gitignored and auto-generated on startup
+├── docs/
+│   └── screenshots/
+│       └── resume_builder_demo.jpg           # Live portal UI screenshot
 ├── scripts/                                  # Walkthrough & Manual Verification Utilities
 │   ├── explain_labs_1_to_8.py                # Interactive console walkthrough
 │   └── verify_*.py                           # Standalone manual verification scripts

@@ -15,6 +15,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from aura.sqlite_checkpointer import PersistentRunStore, SqliteSaver
+from aura.llm_explainer import explain_swarm_outcome
 from aura.swarm_workflow import _evaluate_preference_worker, build_lab8_swarm_graph, lab8_active_runs, run_lab8_langgraph
 from database.db import execute, query_one
 from workflows.opportunities import check_eligibility_and_vacancy, create_opportunity, decrement_vacancy
@@ -204,6 +205,46 @@ class TestCoreFlowAndConcurrency(unittest.TestCase):
         fresh_graph = build_lab8_swarm_graph(checkpointer=SqliteSaver())
         state = fresh_graph.get_state({"configurable": {"thread_id": run_id}})
         self.assertEqual(state.next, ("commit",))
+
+    def test_optional_llm_explainer_fallback_and_mocked_llm(self):
+        """Explainer uses deterministic fallback offline and Gemini API when configured."""
+        old_g = os.environ.pop("GEMINI_API_KEY", None)
+        old_o = os.environ.pop("OPENAI_API_KEY", None)
+        try:
+            res_fb = explain_swarm_outcome(
+                "1KG21CS045",
+                [{"company": "ABC Technologies", "is_eligible": True, "stipend_monthly": 35000, "available_vacancies": 3}],
+                [],
+            )
+            self.assertEqual(res_fb["source"], "RULE_BASED_FALLBACK")
+            self.assertIn("ABC Technologies", res_fb["summary"])
+
+            class _FakeResp:
+                def __enter__(self):
+                    return self
+                def __exit__(self, *args):
+                    return False
+                def read(self):
+                    import json
+                    return json.dumps({
+                        "candidates": [{"content": {"parts": [{"text": "Eligible for ABC Technologies (3 seats open)."}]}}]
+                    }).encode("utf-8")
+
+            os.environ["GEMINI_API_KEY"] = "test-key"
+            res_llm = explain_swarm_outcome(
+                "1KG21CS045",
+                [{"company": "ABC Technologies", "is_eligible": True, "stipend_monthly": 35000, "available_vacancies": 3}],
+                [],
+                urlopen_fn=lambda req, timeout=8: _FakeResp(),
+            )
+            self.assertTrue(res_llm["source"].startswith("LLM:gemini/"))
+            self.assertIn("ABC Technologies", res_llm["summary"])
+        finally:
+            os.environ.pop("GEMINI_API_KEY", None)
+            if old_g is not None:
+                os.environ["GEMINI_API_KEY"] = old_g
+            if old_o is not None:
+                os.environ["OPENAI_API_KEY"] = old_o
 
 
 if __name__ == "__main__":
